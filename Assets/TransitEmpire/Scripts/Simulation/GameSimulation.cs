@@ -31,6 +31,7 @@ namespace TransitEmpire.Simulation
         public CityFactory Cities { get; }
         public ExplorationSystem Exploration { get; }
         public RollingRate Income { get; } = new RollingRate(60);
+        public WeatherModel Weather { get; }
 
         public double Money { get; private set; }
         public double TotalEarned { get; private set; }
@@ -60,6 +61,7 @@ namespace TransitEmpire.Simulation
             Trains = new TrainSystem(data, Network, Passengers, Modifiers, ComputeFare);
             Cities = new CityFactory(data);
             Exploration = new ExplorationSystem(data, World, Network, Cities, Upgrades);
+            Weather = new WeatherModel(World);
             _rng = new Rng(MathUtil.Hash(seed, sessionSalt));
             Trains.Arrived += OnTrainArrived;
         }

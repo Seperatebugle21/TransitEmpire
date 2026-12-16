@@ -6,8 +6,9 @@ namespace TransitEmpire.Game
 {
     /// <summary>
     /// Renders every train on the map with level of detail: a glowing dot when zoomed out, and a
-    /// locomotive with carriages that follow the curve of the line when zoomed in. Visuals are
-    /// pooled and culled against the camera so hundreds of trains stay cheap on iPhone.
+    /// locomotive with carriages that follow the curve of the line when zoomed in. At dusk the
+    /// locomotives switch on headlights that sweep the land ahead, and overseas lines run ferries
+    /// with a pale wake instead of trains. Visuals are pooled and culled against the camera.
     /// </summary>
     public sealed class TrainLayer
     {
@@ -17,9 +18,9 @@ namespace TransitEmpire.Game
         private sealed class TrainVisual
         {
             public GameObject Root;
-            public SpriteRenderer Dot;
-            public SpriteRenderer Loco;
+            public SpriteRenderer Dot, Halo, Loco, Headlight, Ferry, Wake;
             public SpriteRenderer[] Cars;
+            public float Sway;
         }
 
         private readonly Transform _root;
@@ -27,6 +28,7 @@ namespace TransitEmpire.Game
         private readonly List<TrainVisual> _visuals = new List<TrainVisual>();
         private static readonly Color DotColor = Conversions.Hex("#E8D3A6");
         private static readonly Color VipTint = Conversions.Hex("#E3B66C");
+        private static readonly Color LampColor = Conversions.Hex("#F2D59B");
 
         public TrainLayer(Transform parent, SpriteFactory sprites)
         {
@@ -38,16 +40,24 @@ namespace TransitEmpire.Game
         private TrainVisual Create(int id)
         {
             var v = new TrainVisual { Root = new GameObject("Train " + id) };
-            v.Root.transform.SetParent(_root, false);
-            v.Dot = MapUtil.CreateSprite("Dot", v.Root.transform, _sprites.TrainDot, MapSorting.Trains + 2, DotColor);
-            v.Loco = MapUtil.CreateSprite("Loco", v.Root.transform, _sprites.Locomotive, MapSorting.Trains + 1, Color.white);
+            Transform t = v.Root.transform;
+            t.SetParent(_root, false);
+            v.Halo = MapUtil.CreateSprite("Halo", t, _sprites.Glow, MapSorting.Trains - 1, LampColor.WithAlpha(0f));
+            v.Halo.sharedMaterial = MaterialLibrary.Glow;
+            v.Headlight = MapUtil.CreateSprite("Headlight", t, _sprites.HeadlightCone, MapSorting.Trains - 1, LampColor.WithAlpha(0f));
+            v.Headlight.sharedMaterial = MaterialLibrary.Glow;
+            v.Wake = MapUtil.CreateSprite("Wake", t, _sprites.LightShaft, MapSorting.Trains - 2, new Color(0.8f, 0.9f, 1f, 0f));
+            v.Dot = MapUtil.CreateSprite("Dot", t, _sprites.TrainDot, MapSorting.Trains + 2, DotColor);
+            v.Loco = MapUtil.CreateSprite("Loco", t, _sprites.Locomotive, MapSorting.Trains + 1, Color.white);
+            v.Ferry = MapUtil.CreateSprite("Ferry", t, _sprites.Ferry, MapSorting.Trains + 1, Color.white);
             v.Cars = new SpriteRenderer[Carriages];
             for (int i = 0; i < Carriages; i++)
-                v.Cars[i] = MapUtil.CreateSprite("Car", v.Root.transform, _sprites.Carriage, MapSorting.Trains, Color.white);
+                v.Cars[i] = MapUtil.CreateSprite("Car", t, _sprites.Carriage, MapSorting.Trains, Color.white);
+            v.Sway = id * 1.7f;
             return v;
         }
 
-        public void UpdateView(CameraController cam, GameSimulation sim)
+        public void UpdateView(CameraController cam, GameSimulation sim, float night)
         {
             List<Train> trains = sim.Trains.Trains;
             while (_visuals.Count < trains.Count) _visuals.Add(Create(_visuals.Count));
@@ -56,11 +66,13 @@ namespace TransitEmpire.Game
             float s = MapUtil.ScreenScale;
             bool detail = cam.ZoomT < DetailZoomT;
             Rect view = cam.VisibleRect(cam.Size * 0.15f);
+            float time = Time.time;
 
             // Sizes in world units for a constant on-screen size.
             float locoLen = upp * 26f * s, carLen = upp * 22f * s;
             float locoScale = locoLen / 0.96f, carScale = carLen / 0.80f; // sprites are 96/80 px at ppu 100
             float dotScale = upp * 11f * s / 0.48f;
+            float lights = Mathf.Clamp01((night - 0.15f) / 0.5f);
 
             for (int i = 0; i < trains.Count; i++)
             {
@@ -74,40 +86,87 @@ namespace TransitEmpire.Game
                 if (!visible) continue;
 
                 Vector2 facing = t.Direction > 0 ? tangent.ToWorld() : -tangent.ToWorld();
-                Color tint = t.VipOnboard > 0 ? VipTint : Color.white;
+                bool vip = t.VipOnboard > 0;
+                bool moving = t.State == TrainState.Moving && t.Speed > 0.5f;
+                bool ferry = route.Overseas;
 
                 v.Dot.enabled = !detail;
-                v.Loco.enabled = detail;
-                for (int c = 0; c < Carriages; c++) v.Cars[c].enabled = detail;
+                v.Loco.enabled = detail && !ferry;
+                v.Ferry.enabled = detail && ferry;
+                for (int c = 0; c < Carriages; c++) v.Cars[c].enabled = detail && !ferry;
+
+                // Night halo around every train; a little brighter when it carries VIPs.
+                v.Halo.transform.position = pos;
+                float haloSize = (detail ? locoLen * 2.6f : upp * 34f * s) / 1.28f;
+                v.Halo.transform.localScale = Vector3.one * haloSize;
+                v.Halo.color = (vip ? VipTint : LampColor).WithAlpha(lights * (detail ? 0.35f : 0.5f));
 
                 if (!detail)
                 {
+                    v.Headlight.enabled = false;
+                    v.Wake.enabled = false;
                     v.Dot.transform.position = pos;
                     v.Dot.transform.localScale = Vector3.one * dotScale;
-                    v.Dot.color = t.VipOnboard > 0 ? VipTint : DotColor;
+                    v.Dot.color = vip ? VipTint : DotColor;
                     continue;
                 }
 
-                Place(v.Loco.transform, pos, facing, locoScale);
-                v.Loco.color = tint;
-                float back = locoLen * 0.5f + carLen * 0.55f;
-                for (int c = 0; c < Carriages; c++)
+                if (ferry)
                 {
-                    float d = Mathf.Clamp(t.Distance - t.Direction * back, 0f, route.Length);
-                    Vec2 p = route.Sample(d, out Vec2 tan);
-                    Vector2 f = t.Direction > 0 ? tan.ToWorld() : -tan.ToWorld();
-                    Place(v.Cars[c].transform, p.ToWorld(), f, carScale);
-                    // Hide carriages that would fold back past the end of the line in a station.
-                    v.Cars[c].enabled = d > 0.001f && d < route.Length - 0.001f || t.State == TrainState.Moving;
-                    back += carLen * 1.05f;
+                    float bob = Mathf.Sin(time * 1.6f + v.Sway) * 2.5f;
+                    Place(v.Ferry.transform, pos, facing, locoScale * 1.15f, bob);
+                    v.Wake.enabled = moving;
+                    if (moving)
+                    {
+                        // Wake: a pale shaft trailing behind the hull.
+                        // The shaft is brightest at its top, so point the top at the hull.
+                        Vector2 back = -facing.normalized;
+                        float wakeLen = locoLen * 2.2f;
+                        v.Wake.transform.position = pos + (Vector3)(back * (locoLen * 0.4f + wakeLen * 0.5f));
+                        v.Wake.transform.rotation = Quaternion.Euler(0f, 0f, MapUtil.Angle(facing) - 90f);
+                        v.Wake.transform.localScale = new Vector3(locoLen * 0.9f / 1.28f, wakeLen / 5.12f, 1f);
+                        v.Wake.color = new Color(0.8f, 0.9f, 1f, 0.18f + 0.06f * Mathf.Sin(time * 3f + v.Sway));
+                    }
+                }
+                else
+                {
+                    v.Wake.enabled = false;
+                    // A touch of sway when running fast, like a train taking the curves.
+                    float sway = moving ? Mathf.Sin(time * 5f + v.Sway) * Mathf.Min(1.5f, t.Speed * 0.04f) : 0f;
+                    Place(v.Loco.transform, pos, facing, locoScale, sway);
+                    v.Loco.color = vip ? VipTint : Color.white;
+                    float back = locoLen * 0.5f + carLen * 0.55f;
+                    for (int c = 0; c < Carriages; c++)
+                    {
+                        float d = Mathf.Clamp(t.Distance - t.Direction * back, 0f, route.Length);
+                        Vec2 p = route.Sample(d, out Vec2 tan);
+                        Vector2 f = t.Direction > 0 ? tan.ToWorld() : -tan.ToWorld();
+                        float carSway = moving ? Mathf.Sin(time * 5f + v.Sway - (c + 1) * 0.9f) * Mathf.Min(1.5f, t.Speed * 0.04f) : 0f;
+                        Place(v.Cars[c].transform, p.ToWorld(), f, carScale, carSway);
+                        back += carLen * 1.05f;
+                    }
+                }
+
+                // Headlight cone sweeping ahead at night.
+                v.Headlight.enabled = lights > 0.01f;
+                if (v.Headlight.enabled)
+                {
+                    Vector2 dir = facing.normalized;
+                    float coneLen = locoLen * 3.2f;
+                    // The cone's apex is at the sprite's left edge: put it on the locomotive's nose.
+                    v.Headlight.transform.position = pos + (Vector3)(dir * (locoLen * 0.45f + coneLen * 0.5f));
+                    v.Headlight.transform.rotation = Quaternion.Euler(0f, 0f, MapUtil.Angle(dir));
+                    v.Headlight.transform.localScale = new Vector3(coneLen / 2.56f, coneLen * 0.55f / 1.28f, 1f);
+                    float flicker = 0.92f + 0.08f * Mathf.Sin(time * 23f + v.Sway);
+                    v.Headlight.color = LampColor.WithAlpha(lights * (moving ? 0.75f : 0.35f) * flicker);
                 }
             }
         }
 
-        private static void Place(Transform tr, Vector3 position, Vector2 facing, float scale)
+        private static void Place(Transform tr, Vector3 position, Vector2 facing, float scale, float extraAngle = 0f)
         {
             tr.position = position;
-            tr.rotation = Quaternion.Euler(0f, 0f, MapUtil.Angle(facing));
+            tr.rotation = Quaternion.Euler(0f, 0f, MapUtil.Angle(facing) + extraAngle);
             tr.localScale = Vector3.one * scale;
         }
     }

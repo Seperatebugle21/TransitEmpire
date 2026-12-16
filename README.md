@@ -36,6 +36,8 @@ on their own, passengers pay when they arrive, and the map slowly comes out of t
 - **Weighted random events**, plus station, fleet and network upgrades.
 - **Two views**. The station view (a layered parallax diorama with arriving trains and travellers) is the only view at first. The world map unfolds once you have a second city. The transitions dive into and rise out of the map.
 - **Mobile first**: touch gestures through the Input System (legacy fallback included), safe-area aware UI, TextMeshPro, battery-saver mode, autosave and save-on-background with offline earnings, and versioned saves with migration.
+- **Guided tutorial**: a 10-step coach (explore, map, station, upgrades) that waits for you to do each step. It can be skipped and replayed from Settings → Help.
+- **Light and weather**: gas lamps flicker and pour light onto the platforms, locomotives switch on headlamps at dusk, the sea glints under the moon, sun shafts slant through the haze by day and stars twinkle at night. Deterministic weather fronts drift across the world (rain, snow, dawn fog, the odd lightning flash in a night storm). Trains rock on the rail joints, steam billows when they pull out, travellers wander along the platforms, ferries bob with a wake, cloud shadows sweep the land, and small flocks of birds cross the map.
 - **Audio is synthesised on the device**: 12 sound effects plus endless generative music and ambience.
 
 ## Requirements

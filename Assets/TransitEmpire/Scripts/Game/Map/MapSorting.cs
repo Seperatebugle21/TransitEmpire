@@ -5,7 +5,9 @@ namespace TransitEmpire.Game
     {
         public const int Backdrop = -100;
         public const int Terrain = -50;
+        public const int Water = -48;
         public const int Grain = -45;
+        public const int CloudShadows = -40;
         public const int RouteCasing = 10;
         public const int RouteCore = 11;
         public const int RouteGlow = 12;
@@ -18,6 +20,8 @@ namespace TransitEmpire.Game
         public const int ContinentLabels = 62;
         public const int Clouds = 70;
         public const int Motes = 72;
+        public const int Birds = 74;
+        public const int Weather = 76;
         public const int NightTint = 80;
         public const int Vignette = 90;
     }

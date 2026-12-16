@@ -212,7 +212,7 @@ namespace TransitEmpire.EditorTools
 
         private static void AlwaysIncludeShaders(List<string> log)
         {
-            string[] names = { "TextMeshPro/Mobile/Distance Field", "TextMeshPro/Distance Field", "TextMeshPro/Sprite", "TransitEmpire/Sprite", "TransitEmpire/Mist" };
+            string[] names = { "TextMeshPro/Mobile/Distance Field", "TextMeshPro/Distance Field", "TextMeshPro/Sprite", "TransitEmpire/Sprite", "TransitEmpire/Mist", "TransitEmpire/Glow", "TransitEmpire/Water", "TransitEmpire/UIGlow" };
             var graphics = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset");
             if (graphics == null || graphics.Length == 0) return;
             var so = new SerializedObject(graphics[0]);

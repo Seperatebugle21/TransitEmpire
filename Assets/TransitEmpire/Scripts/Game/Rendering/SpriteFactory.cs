@@ -111,6 +111,17 @@ namespace TransitEmpire.Game
         public Sprite SelectionRing => Get("map_selection", () => SpriteLibrary.SelectionRing(256), 100f);
         public Sprite PulseRing => Get("map_pulse", () => SpriteLibrary.PulseRing(256), 100f);
 
+        // Light and life (additive light shapes are white; tint them).
+        public Sprite HeadlightCone => Get("fx_headlight", () => LightSprites.HeadlightCone(256, 128), 100f);
+        public Sprite LightPool => Get("fx_lightpool", () => LightSprites.LightPool(128), 100f);
+        public Sprite LightShaft => Get("fx_lightshaft", () => LightSprites.LightShaft(128, 512), 100f);
+        public Sprite Ferry => Get("map_ferry", () => LightSprites.Ferry(96, 40), 100f);
+        public Sprite Bird(int frame) => Get("fx_bird_" + frame, () => LightSprites.Bird(32, frame), 100f);
+        public Sprite RainStreak => Get("fx_rain", () => LightSprites.RainStreak(4, 48), 100f);
+        public Sprite Flake => Get("fx_flake", () => LightSprites.Flake(16), 100f);
+        public Sprite Puff(int variant) => Get("fx_puff_" + variant, () => LightSprites.Puff(64, 31 + variant), 100f);
+        public Sprite Twinkle => Get("fx_twinkle", () => LightSprites.Twinkle(32), 100f);
+
         public Sprite StationMarker(string glyph, string color) =>
             Get("map_station_" + glyph + "_" + color.TrimStart('#'), () => SpriteLibrary.StationMarker(glyph, Rgba.Hex(color), 160), 100f);
     }

@@ -37,13 +37,16 @@ namespace TransitEmpire.Game
             public CanvasGroup Group;
             public int Slot;
             public bool Seen;
+            public readonly List<RectTransform> Cars = new List<RectTransform>();
+            public RawImage Lamp, Beam;
+            public float LastX = float.NaN, Speed, PuffTimer, Phase;
         }
 
         private sealed class Figure
         {
             public RawImage Image;
-            public float X, Phase;
-            public bool Leaving;
+            public float X, Phase, TargetX, Wait;
+            public bool Leaving, Mirrored;
         }
 
         public int StationId { get; private set; } = -1;
@@ -71,6 +74,9 @@ namespace TransitEmpire.Game
         private int _builtPlatforms;
         private int _carriages = 3;
         private readonly System.Random _random = new System.Random(7);
+        private StationAmbience _ambience;
+        private Texture2D _lampTex, _beamTex;
+        private static readonly Color HeadlampColor = Conversions.Hex("#F4D7A0");
 
         public float StageWidth => ImageWidth * _stageScale;
         public float StageHeight => ImageHeight * _stageScale;
@@ -93,6 +99,9 @@ namespace TransitEmpire.Game
             for (int i = 0; i < _travellerTex.Length; i++) _travellerTex[i] = sprites.ToTexture(DioramaRenderer.Traveller(i, false), "scene_traveller_" + i);
             _vipTex = sprites.ToTexture(DioramaRenderer.Traveller(1, true), "scene_traveller_vip");
 
+            _ambience = new StationAmbience(sprites);
+            _lampTex = sprites.LightPool.texture;
+            _beamTex = sprites.HeadlightCone.texture;
             _sim.TrainArrived += OnTrainArrived;
             _root.gameObject.SetActive(false);
         }
@@ -169,6 +178,7 @@ namespace TransitEmpire.Game
             if (_stage != null) Destroy(_stage.gameObject);
             if (_mist != null) Destroy(_mist.gameObject);
             _pan = 0f;
+            _ambience.Clear();
         }
 
         private void CreateLayers(byte[][] bytes)
@@ -213,6 +223,9 @@ namespace TransitEmpire.Game
                 _trackContainers[t] = UiFactory.Rect("Track " + t, _stage).Stretch();
                 _figures.Add(new List<Figure>());
             }
+            Station station = _sim.Network.Stations[StationId];
+            _ambience.Build(_diorama, _layers[0].Image.rectTransform, _layers[1].Image.rectTransform, _layers[4].Image.rectTransform,
+                _stage, _root, StageWidth, StageHeight, _stageScale, MathUtil.Hash(_sim.Seed, 0xA4B, station.Id), Application.isMobilePlatform);
             Tweens.To(0f, 1f, 0.6f, a => { foreach (Layer l in _layers) if (l.Image != null) l.Image.color = new Color(1f, 1f, 1f, a); }, Ease.OutCubic);
         }
 
@@ -263,7 +276,9 @@ namespace TransitEmpire.Game
             _stage.anchoredPosition = new Vector2(_pan, 0f);
 
             UpdateTrains();
+            AnimateTrains(dt, 1f - daylight);
             UpdateFigures(dt);
+            _ambience.Update(_sim, _sim.Network.Stations[StationId].Position, dt);
         }
 
         private void UpdateTrains()
@@ -355,17 +370,83 @@ namespace TransitEmpire.Game
                 float scale = _diorama.TrackScales[slot] * _stageScale;
                 // Trains travel right to left, so the locomotive leads on the left (mirrored art).
                 float x = 0f;
-                AddCar(actor.Root, _locoTex, scale, ref x);
-                for (int i = 0; i < _carriages; i++) AddCar(actor.Root, _carTex, scale, ref x);
+                actor.Cars.Add(AddCar(actor.Root, _locoTex, scale, ref x));
+                for (int i = 0; i < _carriages; i++) actor.Cars.Add(AddCar(actor.Root, _carTex, scale, ref x));
+                // Headlamp on the leading nose (left end, the art is mirrored) and its beam on the rails ahead.
+                Vector2 lamp = new Vector2(8f, 96f * 0.18f + 14f) * scale;
+                actor.Beam = CreateLight(actor.Root, _beamTex, new Vector2(1f, 0.5f), lamp, new Vector2(520f, 150f) * scale);
+                actor.Beam.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 180f);
+                actor.Beam.rectTransform.pivot = new Vector2(0f, 0.5f);
+                actor.Lamp = CreateLight(actor.Root, _lampTex, new Vector2(0.5f, 0.5f), lamp, Vector2.one * 120f * scale);
                 actor.Root.anchorMin = actor.Root.anchorMax = new Vector2(0f, 0f);
                 actor.Root.pivot = new Vector2(0f, 0f);
                 actor.Root.sizeDelta = new Vector2(x, 96f * scale);
             }
             actor.Root.gameObject.SetActive(true);
+            actor.LastX = float.NaN;
+            actor.Speed = 0f;
+            actor.Phase = (float)_random.NextDouble() * 10f;
             return actor;
         }
 
-        private static void AddCar(RectTransform parent, Texture2D tex, float scale, ref float x)
+        private static RawImage CreateLight(RectTransform parent, Texture2D tex, Vector2 pivot, Vector2 pos, Vector2 size)
+        {
+            RectTransform rt = UiFactory.Rect("Light", parent);
+            rt.anchorMin = rt.anchorMax = Vector2.zero;
+            rt.pivot = pivot;
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+            var img = rt.gameObject.AddComponent<RawImage>();
+            img.texture = tex;
+            img.raycastTarget = false;
+            if (MaterialLibrary.UiGlow != null) img.material = MaterialLibrary.UiGlow;
+            img.color = new Color(1f, 1f, 1f, 0f);
+            return img;
+        }
+
+        /// <summary>
+        /// Gives the trains weight: carriages rock on the rail joints in proportion to speed, the
+        /// headlamp and its beam light up at dusk, and steam billows from the roof when pulling out.
+        /// </summary>
+        private void AnimateTrains(float dt, float night)
+        {
+            foreach (TrainActor a in _trains.Values)
+            {
+                float x = a.Root.anchoredPosition.x;
+                float v = float.IsNaN(a.LastX) || dt <= 0f ? 0f : (x - a.LastX) / dt;
+                a.LastX = x;
+                a.Speed = Mathf.Lerp(a.Speed, v, 1f - Mathf.Exp(-dt * 8f));
+                float scale = _diorama.TrackScales[a.Slot] * _stageScale;
+                float pace = Mathf.Clamp01(Mathf.Abs(a.Speed) / (420f * _stageScale));
+                a.Phase += dt * (2f + pace * 10f);
+                for (int i = 0; i < a.Cars.Count; i++)
+                {
+                    RectTransform car = a.Cars[i];
+                    float rock = Mathf.Sin(a.Phase + i * 1.3f) * pace * 1.6f * scale + Mathf.Sin(a.Phase * 0.37f + i) * 0.4f * scale;
+                    car.anchoredPosition = new Vector2(car.anchoredPosition.x, rock);
+                    car.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(a.Phase * 0.8f + i * 2.1f) * pace * 0.35f);
+                }
+                float lights = Mathf.Clamp01(0.25f + night * 0.9f);
+                float flick = 0.95f + 0.05f * Mathf.Sin(Time.time * 17f + a.Slot);
+                a.Lamp.color = HeadlampColor.WithAlpha(0.55f * lights * flick);
+                // The beam reads only once it is dark; it points the way the train is heading.
+                bool leftward = a.Speed <= 1f;
+                a.Beam.enabled = leftward;
+                a.Beam.color = HeadlampColor.WithAlpha(Mathf.Clamp01((night - 0.25f) / 0.5f) * 0.45f * flick);
+
+                // Steam when pulling away or arriving slowly; none while stopped.
+                a.PuffTimer -= dt;
+                if (pace > 0.02f && a.PuffTimer <= 0f)
+                {
+                    a.PuffTimer = Mathf.Lerp(0.35f, 0.12f, pace);
+                    float roof = 96f * 0.82f * scale;
+                    float along = a.Cars.Count > 0 ? a.Cars[0].sizeDelta.x * 0.35f : 60f * scale;
+                    _ambience.EmitPuff(new Vector2(x + along, _diorama.TrackHeights[a.Slot] * StageHeight + roof), 1f - pace * 0.4f);
+                }
+            }
+        }
+
+        private static RectTransform AddCar(RectTransform parent, Texture2D tex, float scale, ref float x)
         {
             RectTransform rt = UiFactory.Rect("Car", parent);
             rt.anchorMin = rt.anchorMax = new Vector2(0f, 0f);
@@ -377,6 +458,7 @@ namespace TransitEmpire.Game
             img.uvRect = new Rect(1f, 0f, -1f, 1f); // mirror: nose to the left
             img.raycastTarget = false;
             x += tex.width * scale - 6f * scale;
+            return rt;
         }
 
         /// <summary>x = 0 docked at the platform, 1 fully off to the right, -1 fully off to the left.</summary>
@@ -410,11 +492,38 @@ namespace TransitEmpire.Game
 
             for (int p = 0; p < platforms; p++)
             {
+                float scale = _diorama.TrackScales[p] * _stageScale;
                 foreach (Figure f in _figures[p])
                 {
                     if (f.Image == null || f.Leaving) continue;
                     f.Phase += dt;
-                    float bob = Mathf.Sin(f.Phase * 1.7f) * 0.8f;
+                    // Travellers drift along the platform now and then, and otherwise stand,
+                    // shifting their weight.
+                    f.Wait -= dt;
+                    if (f.Wait <= 0f)
+                    {
+                        f.Wait = 4f + (float)_random.NextDouble() * 9f;
+                        float step = (30f + (float)_random.NextDouble() * 110f) * scale * (_random.NextDouble() < 0.5 ? -1f : 1f);
+                        f.TargetX = Mathf.Clamp(f.X + step, StageWidth * 0.22f, StageWidth * 0.78f);
+                    }
+                    float dx = f.TargetX - f.X;
+                    float walkSpeed = 34f * scale;
+                    float bob;
+                    if (Mathf.Abs(dx) > 1f)
+                    {
+                        f.X += Mathf.Clamp(dx, -walkSpeed * dt, walkSpeed * dt);
+                        bob = Mathf.Abs(Mathf.Sin(f.Phase * 8.5f)) * 2.4f * scale;
+                        bool mirror = dx < 0f;
+                        if (mirror != f.Mirrored)
+                        {
+                            f.Mirrored = mirror;
+                            f.Image.uvRect = mirror ? new Rect(1f, 0f, -1f, 1f) : new Rect(0f, 0f, 1f, 1f);
+                        }
+                    }
+                    else
+                    {
+                        bob = Mathf.Sin(f.Phase * 1.7f) * 0.8f;
+                    }
                     RectTransform rt = f.Image.rectTransform;
                     rt.anchoredPosition = new Vector2(f.X, PlatformY(p) + bob);
                 }
@@ -434,13 +543,17 @@ namespace TransitEmpire.Game
             var img = rt.gameObject.AddComponent<RawImage>();
             img.texture = tex;
             img.raycastTarget = false;
-            if (_random.NextDouble() < 0.5) img.uvRect = new Rect(1f, 0f, -1f, 1f);
+            bool mirrored = _random.NextDouble() < 0.5;
+            if (mirrored) img.uvRect = new Rect(1f, 0f, -1f, 1f);
             var f = new Figure
             {
                 Image = img,
                 X = StageWidth * (0.3f + (float)_random.NextDouble() * 0.4f),
                 Phase = (float)_random.NextDouble() * 6f,
+                Wait = 1f + (float)_random.NextDouble() * 8f,
+                Mirrored = mirrored,
             };
+            f.TargetX = f.X;
             img.color = new Color(1f, 1f, 1f, 0f);
             Tweens.To(0f, 1f, 0.6f, a => { if (img != null) img.color = new Color(1f, 1f, 1f, a); }, Ease.OutCubic);
             _figures[platform].Add(f);

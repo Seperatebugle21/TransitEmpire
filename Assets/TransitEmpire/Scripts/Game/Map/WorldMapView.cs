@@ -33,6 +33,11 @@ namespace TransitEmpire.Game
         private StationLayer _stations;
         private TrainLayer _trains;
         private AtmosphereLayer _atmosphere;
+        private WaterLayer _water;
+        private WeatherLayer _weather;
+
+        /// <summary>The weather currently shown over the map (for the HUD).</summary>
+        public WeatherSample CurrentWeather => _weather != null ? _weather.Current : default;
         private readonly List<TextMeshPro> _continentLabels = new List<TextMeshPro>();
 
         private int _syncedVersion = -1;
@@ -83,6 +88,9 @@ namespace TransitEmpire.Game
             yield return null;
 
             _atmosphere = new AtmosphereLayer(_content, _sprites, world, lowPower);
+            _water = new WaterLayer(_content, _sprites, world);
+            yield return _water.Build(_sprites, world, lowPower ? 512 : 768);
+            _weather = new WeatherLayer(_content, _sprites, lowPower);
             _routes = new RouteLayer(_content, _sprites);
             _stations = new StationLayer(_content, _sprites, _sim.Data);
             _trains = new TrainLayer(_content, _sprites);
@@ -144,8 +152,10 @@ namespace TransitEmpire.Game
             float night = 1f - _sim.Clock.Daylight;
             _stations.UpdateView(_cam, _sim.Network.Stations, night);
             _stations.Spin(Time.unscaledDeltaTime);
-            _trains.UpdateView(_cam, _sim);
+            _trains.UpdateView(_cam, _sim, night);
             _atmosphere.UpdateView(_cam, night, Time.deltaTime);
+            _water.UpdateView(_cam, night);
+            _weather.UpdateView(_cam, _sim, night, Time.deltaTime);
             _viewDirty = false;
         }
 

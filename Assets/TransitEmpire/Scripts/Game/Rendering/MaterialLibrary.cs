@@ -35,6 +35,56 @@ namespace TransitEmpire.Game
             }
         }
 
+        private static Material _glow, _uiGlow;
+        private static bool _glowResolved, _uiGlowResolved;
+
+        private static Shader FindShader(string name, string resource)
+        {
+            Shader shader = Shader.Find(name);
+            if (shader == null) shader = Resources.Load<Shader>("Shaders/" + resource);
+            return shader != null && shader.isSupported ? shader : null;
+        }
+
+        /// <summary>Additive light material for world sprites; falls back to the normal sprite material.</summary>
+        public static Material Glow
+        {
+            get
+            {
+                if (!_glowResolved)
+                {
+                    _glowResolved = true;
+                    Shader s = FindShader("TransitEmpire/Glow", "TransitEmpireGlow");
+                    if (s != null) _glow = new Material(s) { name = "TE Glow" };
+                }
+                return _glow != null ? _glow : Sprite;
+            }
+        }
+
+        /// <summary>Additive material for uGUI graphics; null means use the default UI material.</summary>
+        public static Material UiGlow
+        {
+            get
+            {
+                if (!_uiGlowResolved)
+                {
+                    _uiGlowResolved = true;
+                    Shader s = FindShader("TransitEmpire/UIGlow", "TransitEmpireUIGlow");
+                    if (s != null) _uiGlow = new Material(s) { name = "TE UI Glow" };
+                }
+                return _uiGlow;
+            }
+        }
+
+        /// <summary>Animated water-glint material; null if the shader is unavailable.</summary>
+        public static Material CreateWater(Texture2D noise)
+        {
+            Shader s = FindShader("TransitEmpire/Water", "TransitEmpireWater");
+            if (s == null) return null;
+            var m = new Material(s) { name = "TE Water" };
+            m.SetTexture("_NoiseTex", noise);
+            return m;
+        }
+
         /// <summary>A sprite-shader material instance with a fixed main texture (for LineRenderers).</summary>
         public static Material Textured(Texture texture, string name)
         {

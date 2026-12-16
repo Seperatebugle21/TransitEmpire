@@ -9,6 +9,14 @@ The brief: sad, quiet colours and a painterly, non-cartoonish finish, in the spi
 - **Restraint.** Few motes, slow clouds and small contrast steps. Motion is eased and short, and *Reduce motion* shortens it further.
 - **Muted theme colours.** City themes are identified by dusty hues (industrial `#B07A5A`, coastal `#6FA3AE`, technology `#8A97C9`, cultural `#A884A8`, rural `#8FA67E`, commercial `#C9AE72`, capital `#C46F6A`, frontier `#9AA4A9`) and a glyph in a medallion.
 
+## Light and motion
+
+- **Light is additive and warm.** Lamp halos, headlamps, light shafts and water glints use the additive shaders `TransitEmpire/Glow` (world) and `TransitEmpire/UIGlow` (station view), so they only brighten what is underneath. Light shapes are white textures in `LightSprites.cs`, tinted at runtime.
+- **Night makes the lights matter.** All light strength follows `1 - Clock.Daylight`. By day lamps are a faint glow; at night they carry the scene.
+- **Flicker is slow and layered**: two or three sines per lamp at unrelated rates, with an occasional dip. Never a strobe.
+- **Weight in motion.** Trains rock in proportion to their speed, travellers bob only while walking, steam rises fast and then slows and spreads.
+- **Weather is a world property.** `WeatherModel` is a pure function of seed, place and time, so the same storm crosses the same city on every device and needs no saving.
+
 ## Typography
 
 Barlow and Barlow Condensed (OFL). Small uppercase captions with wide letter spacing serve as section labels, with Medium or SemiBold for values. Numbers use thousands separators and compact suffixes (`€12.4k`).

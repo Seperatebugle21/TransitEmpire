@@ -14,6 +14,68 @@ namespace TransitEmpire.Verify
             t.Add(("Generative music streams without clipping", Music));
             t.Add(("All glyphs and sprites draw visible pixels", Sprites));
             t.Add(("Terrain rendering is deterministic", TerrainDeterministic));
+            t.Add(("Light sprites and sea mask are well formed", LightShapes));
+            t.Add(("Weather is deterministic, bounded and varied", Weather));
+        }
+
+        private static void LightShapes()
+        {
+            Image cone = LightSprites.HeadlightCone(128, 64);
+            Assert.True(cone.Pixels[32 * 128 + 20].a > cone.Pixels[32 * 128 + 120].a, "Headlight is brightest near the lamp");
+            Assert.True(cone.Pixels[32 * 128 + 60].a > cone.Pixels[2 * 128 + 60].a, "Headlight is brightest on its axis");
+            Image shaft = LightSprites.LightShaft(32, 128);
+            Assert.True(shaft.Pixels[110 * 32 + 16].a > shaft.Pixels[10 * 32 + 16].a, "Light shaft is brightest at the top");
+            Image pool = LightSprites.LightPool(64);
+            Assert.True(pool.Pixels[32 * 64 + 32].a > 0.9f && pool.Pixels[0].a < 0.01f, "Light pool is bright at the centre, dark at the corner");
+            foreach (Image img in new[] { LightSprites.Ferry(96, 40), LightSprites.Bird(32, 0), LightSprites.Bird(32, 1), LightSprites.Puff(64, 3), LightSprites.Flake(16), LightSprites.Twinkle(32), LightSprites.RainStreak(4, 48) })
+            {
+                int visible = 0;
+                foreach (Rgba px in img.Pixels) if (px.a > 0.2f) visible++;
+                Assert.True(visible > 4, "Light sprite has visible pixels");
+            }
+
+            GameData d = TestData.Load();
+            WorldMap w = WorldGenerator.Generate(42, d.Balance.world, d.Balance.continentNames);
+            Image sea = LightSprites.SeaMask(w, 160);
+            int water = 0, land = 0;
+            for (int y = 0; y < sea.Height; y++)
+            for (int x = 0; x < sea.Width; x++)
+            {
+                var p = new Vec2((x + 0.5f) * w.Width / sea.Width, (y + 0.5f) * w.Width / sea.Width);
+                if (!w.InBounds(p)) continue;
+                bool deep = w.SampleElevation(p) < w.SeaLevel - 0.15f, high = w.SampleElevation(p) > w.SeaLevel + 0.05f;
+                float a = sea.Pixels[y * sea.Width + x].a;
+                if (deep) { Assert.True(a > 0.9f, "Deep sea is fully masked in"); water++; }
+                if (high) { Assert.True(a < 0.01f, "Land is masked out"); land++; }
+            }
+            Assert.True(water > 100 && land > 100, $"Sea mask covers both sea and land ({water}/{land})");
+        }
+
+        private static void Weather()
+        {
+            GameData d = TestData.Load();
+            WorldMap w = WorldGenerator.Generate(7, d.Balance.world, d.Balance.continentNames);
+            var a = new WeatherModel(w);
+            var b = new WeatherModel(w);
+            int rainy = 0, snowy = 0, foggy = 0, total = 0;
+            for (int i = 0; i < 400; i++)
+            {
+                var p = new Vec2((i * 397 % 6400), (i * 211 % 4000));
+                float hours = i * 3.7f;
+                float hod = hours % 24f;
+                WeatherSample s = a.Sample(p, hours, hod), t = b.Sample(p, hours, hod);
+                Assert.True(s.Rain == t.Rain && s.Snow == t.Snow && s.Fog == t.Fog && s.Cloud == t.Cloud, "Weather is deterministic");
+                foreach (float v in new[] { s.Rain, s.Snow, s.Fog, s.Cloud })
+                    Assert.True(v >= 0f && v <= 1f && !float.IsNaN(v), "Weather values stay within 0..1");
+                Assert.True(s.Rain + s.Snow <= 1.0001f, "Rain and snow share one precipitation budget");
+                total++;
+                if (s.Rain > 0.3f) rainy++;
+                if (s.Snow > 0.3f) snowy++;
+                if (s.Fog > 0.3f) foggy++;
+            }
+            Assert.True(rainy > 0 && rainy < total * 0.6f, $"Rain happens sometimes ({rainy}/{total})");
+            Assert.True(foggy > 0, $"Fog appears ({foggy}/{total})");
+            Console.WriteLine($"      weather: rain {rainy}, snow {snowy}, fog {foggy} of {total}");
         }
 
         private static void SoundEffects()

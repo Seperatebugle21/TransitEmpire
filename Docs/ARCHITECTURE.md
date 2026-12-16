@@ -39,6 +39,7 @@ GameBootstrap (auto-boot, RuntimeInitializeOnLoadMethod)
 - Passengers travel in `PassengerGroup` structs queued per outgoing route at each station. Next hops come from all-pairs Dijkstra, recomputed only when the network changes. Destinations use a gravity model (population ÷ distance^k).
 - Trains accelerate, cruise and brake to stop exactly at the platform. They reserve a platform before entering and hold at the signal when every platform is busy. Dwell time grows with the number of passengers handled.
 - Fares are distance-based and scaled by passenger type, origin theme, overseas trips, upgrades and events. They are paid only when the passenger reaches their destination.
+- Weather (`WeatherModel`) is sampled, not simulated: noise fronts drift east at about 38 km per game hour. Climate decides rain or snow, and fog pools at dawn in humid places. The map samples it at the camera centre and the station view at the station.
 - The simulation ticks in fixed 0.1 s substeps. A 251-station, 750-train network costs about 0.04–0.12 ms per frame on a desktop CPU.
 
 ## Saves

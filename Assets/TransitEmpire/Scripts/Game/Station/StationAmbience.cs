@@ -1,0 +1,335 @@
+using System.Collections.Generic;
+using TransitEmpire.Procedural;
+using TransitEmpire.Simulation;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace TransitEmpire.Game
+{
+    /// <summary>
+    /// Living light and air for the station diorama: flickering gas-lamp halos and the light they
+    /// pour onto the platforms, a breathing moon halo and twinkling stars at night, slanted sun
+    /// shafts by day, steam that billows from departing locomotives, and the local weather (rain,
+    /// snow, gloom) taken from the deterministic <see cref="WeatherModel"/>.
+    /// Everything is plain uGUI, additive where it is light, and is rebuilt with the diorama.
+    /// </summary>
+    public sealed class StationAmbience
+    {
+        private sealed class Lamp
+        {
+            public RawImage Halo, Core, Shaft;
+            public float Seed;
+        }
+
+        private sealed class Star
+        {
+            public RawImage Image;
+            public float Phase, Rate, Base;
+        }
+
+        private sealed class Ray
+        {
+            public RawImage Image;
+            public float Phase, Base;
+        }
+
+        private sealed class Puff
+        {
+            public RawImage Image;
+            public Vector2 Origin, Drift;
+            public float Age, Life, Size;
+        }
+
+        private sealed class Drop
+        {
+            public RawImage Image;
+            public Vector2 Pos;
+            public float Speed, Length, Phase;
+        }
+
+        private readonly SpriteFactory _sprites;
+        private readonly List<Lamp> _lamps = new List<Lamp>();
+        private readonly List<Star> _stars = new List<Star>();
+        private readonly List<Ray> _rays = new List<Ray>();
+        private readonly List<Puff> _puffs = new List<Puff>();
+        private readonly Stack<Puff> _puffPool = new Stack<Puff>();
+        private readonly List<Drop> _rain = new List<Drop>(), _snow = new List<Drop>();
+        private readonly List<GameObject> _owned = new List<GameObject>();
+        private RawImage _moonHalo, _gloom;
+        private RectTransform _puffLayer, _weatherLayer;
+        private float _scale = 1f;
+        private WeatherSample _weather, _targetWeather;
+        private float _weatherTimer;
+        private readonly System.Random _random = new System.Random(1234);
+
+        private static readonly Color LampColor = Conversions.Hex("#F2C987");
+        private static readonly Color MoonColor = Conversions.Hex("#A9C2D6");
+        private static readonly Color SunColor = Conversions.Hex("#E9D9B4");
+        private static readonly Color SteamColor = Conversions.Hex("#AFBBC4");
+        private static readonly Color RainColor = Conversions.Hex("#9FB2C2");
+        private static readonly Color GloomColor = Conversions.Hex("#060B11");
+
+        public StationAmbience(SpriteFactory sprites) => _sprites = sprites;
+
+        private float Next() => (float)_random.NextDouble();
+
+        private RawImage Image(string name, Transform parent, Sprite sprite, bool additive, Color color)
+        {
+            RectTransform rt = UiFactory.Rect(name, parent);
+            rt.anchorMin = rt.anchorMax = Vector2.zero;
+            var img = rt.gameObject.AddComponent<RawImage>();
+            img.texture = sprite.texture;
+            img.raycastTarget = false;
+            if (additive && MaterialLibrary.UiGlow != null) img.material = MaterialLibrary.UiGlow;
+            img.color = color;
+            return img;
+        }
+
+        /// <summary>Builds the ambience for a freshly rendered diorama.</summary>
+        /// <param name="sky">The sky layer (stars, moon halo).</param>
+        /// <param name="far">The far landscape layer (sun shafts sit just in front of it).</param>
+        /// <param name="shed">The shed layer (lamp halos ride with its parallax).</param>
+        /// <param name="stage">The stage holding trains (steam lives here, in front of them).</param>
+        /// <param name="screen">The scene root (weather is screen-attached).</param>
+        public void Build(DioramaLayers diorama, RectTransform sky, RectTransform far, RectTransform shed,
+            RectTransform stage, RectTransform screen, float width, float height, float scale, int seed, bool lowPower)
+        {
+            Clear();
+            _scale = scale;
+            var rng = new System.Random(seed);
+            float R() => (float)rng.NextDouble();
+
+            // Moon halo and stars, on the sky plane.
+            Vector2 moon = new Vector2(diorama.Moon.x * width, diorama.Moon.y * height);
+            _moonHalo = Image("Moon Halo", sky, _sprites.LightPool, true, MoonColor.WithAlpha(0f));
+            _moonHalo.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            _moonHalo.rectTransform.anchoredPosition = moon;
+            _moonHalo.rectTransform.sizeDelta = Vector2.one * 520f * scale;
+            int starCount = lowPower ? 22 : 36;
+            for (int i = 0; i < starCount; i++)
+            {
+                var star = new Star
+                {
+                    Image = Image("Star", sky, _sprites.Twinkle, true, Color.white.WithAlpha(0f)),
+                    Phase = R() * 10f,
+                    Rate = 0.6f + R() * 2.2f,
+                    Base = 0.25f + R() * 0.75f,
+                };
+                RectTransform rt = star.Image.rectTransform;
+                rt.pivot = new Vector2(0.5f, 0.5f);
+                rt.anchoredPosition = new Vector2(R() * width, height * (0.55f + R() * 0.42f));
+                rt.sizeDelta = Vector2.one * (8f + R() * 16f) * scale;
+                _stars.Add(star);
+            }
+
+            // Sun shafts slanting down through the haze.
+            for (int i = 0; i < 4; i++)
+            {
+                var ray = new Ray
+                {
+                    Image = Image("Sun Shaft", far, _sprites.LightShaft, true, SunColor.WithAlpha(0f)),
+                    Phase = R() * 6f,
+                    Base = 0.5f + R() * 0.5f,
+                };
+                RectTransform rt = ray.Image.rectTransform;
+                rt.pivot = new Vector2(0.5f, 1f);
+                rt.anchoredPosition = new Vector2(width * (0.15f + i * 0.22f + R() * 0.08f), height * 1.05f);
+                rt.sizeDelta = new Vector2((160f + R() * 220f) * scale, height * 1.25f);
+                rt.localRotation = Quaternion.Euler(0f, 0f, 18f + R() * 8f);
+                _rays.Add(ray);
+            }
+
+            // Lamps: a wide halo, a hot core and the cone of light falling to the platform.
+            foreach (Vec2 l in diorama.Lamps)
+            {
+                Vector2 pos = new Vector2(l.x * width, l.y * height);
+                var lamp = new Lamp
+                {
+                    Shaft = Image("Lamp Light", shed, _sprites.LightShaft, true, LampColor.WithAlpha(0f)),
+                    Halo = Image("Lamp Halo", shed, _sprites.LightPool, true, LampColor.WithAlpha(0f)),
+                    Core = Image("Lamp Core", shed, _sprites.LightPool, true, Color.white.WithAlpha(0f)),
+                    Seed = R() * 20f,
+                };
+                lamp.Halo.rectTransform.pivot = lamp.Core.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                lamp.Halo.rectTransform.anchoredPosition = lamp.Core.rectTransform.anchoredPosition = pos;
+                lamp.Halo.rectTransform.sizeDelta = Vector2.one * 300f * scale;
+                lamp.Core.rectTransform.sizeDelta = Vector2.one * 46f * scale;
+                lamp.Shaft.rectTransform.pivot = new Vector2(0.5f, 1f);
+                lamp.Shaft.rectTransform.anchoredPosition = pos;
+                lamp.Shaft.rectTransform.sizeDelta = new Vector2(210f * scale, pos.y * 0.95f);
+                _lamps.Add(lamp);
+            }
+
+            _puffLayer = UiFactory.Rect("Steam", stage).Stretch();
+            _owned.Add(_puffLayer.gameObject);
+
+            // Weather, attached to the screen.
+            _weatherLayer = UiFactory.Rect("Weather", screen).Stretch();
+            _owned.Add(_weatherLayer.gameObject);
+            var gloomRt = UiFactory.Rect("Gloom", _weatherLayer).Stretch();
+            _gloom = gloomRt.gameObject.AddComponent<RawImage>();
+            _gloom.raycastTarget = false;
+            _gloom.color = GloomColor.WithAlpha(0f);
+            int rain = lowPower ? 45 : 80, snow = lowPower ? 35 : 60;
+            for (int i = 0; i < rain; i++)
+            {
+                var d = new Drop { Image = Image("Rain", _weatherLayer, _sprites.RainStreak, false, RainColor.WithAlpha(0f)), Pos = new Vector2(Next(), Next()), Speed = 1.1f + Next() * 0.6f, Length = 26f + Next() * 26f };
+                d.Image.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                d.Image.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 12f);
+                d.Image.enabled = false;
+                _rain.Add(d);
+            }
+            for (int i = 0; i < snow; i++)
+            {
+                var d = new Drop { Image = Image("Snow", _weatherLayer, _sprites.Flake, false, Color.white.WithAlpha(0f)), Pos = new Vector2(Next(), Next()), Speed = 0.04f + Next() * 0.05f, Length = 6f + Next() * 9f, Phase = Next() * 10f };
+                d.Image.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                d.Image.enabled = false;
+                _snow.Add(d);
+            }
+        }
+
+        /// <summary>Releases everything that is not parented to a diorama layer.</summary>
+        public void Clear()
+        {
+            foreach (GameObject go in _owned) if (go != null) Object.Destroy(go);
+            _owned.Clear();
+            _lamps.Clear();
+            _stars.Clear();
+            _rays.Clear();
+            _puffs.Clear();
+            _puffPool.Clear();
+            _rain.Clear();
+            _snow.Clear();
+            _moonHalo = null;
+            _gloom = null;
+        }
+
+        /// <summary>Releases a soft steam puff at a stage position (y up, in stage units).</summary>
+        public void EmitPuff(Vector2 stagePos, float strength)
+        {
+            if (_puffLayer == null) return;
+            Puff p;
+            if (_puffPool.Count > 0) p = _puffPool.Pop();
+            else
+            {
+                if (_puffs.Count >= 40) return;
+                p = new Puff { Image = Image("Puff", _puffLayer, _sprites.Puff(_puffs.Count % 3), false, SteamColor.WithAlpha(0f)) };
+                p.Image.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            }
+            p.Image.gameObject.SetActive(true);
+            p.Origin = stagePos;
+            p.Drift = new Vector2(18f + Next() * 24f, 46f + Next() * 30f) * _scale;
+            p.Age = 0f;
+            p.Life = 2.2f + Next() * 1.4f;
+            p.Size = (52f + Next() * 30f) * _scale * Mathf.Lerp(0.6f, 1f, strength);
+            p.Image.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Next() * 360f);
+            _puffs.Add(p);
+        }
+
+        public void Update(GameSimulation sim, Vec2 stationPos, float dt)
+        {
+            float daylight = sim.Clock.Daylight, night = 1f - daylight;
+            float t = Time.time;
+
+            _weatherTimer -= dt;
+            if (_weatherTimer <= 0f)
+            {
+                _weatherTimer = 1f;
+                _targetWeather = sim.Weather.Sample(stationPos, sim.Clock);
+            }
+            float k = 1f - Mathf.Exp(-dt * 0.5f);
+            _weather.Cloud = Mathf.Lerp(_weather.Cloud, _targetWeather.Cloud, k);
+            _weather.Rain = Mathf.Lerp(_weather.Rain, _targetWeather.Rain, k);
+            _weather.Snow = Mathf.Lerp(_weather.Snow, _targetWeather.Snow, k);
+            _weather.Fog = Mathf.Lerp(_weather.Fog, _targetWeather.Fog, k);
+            float clear = 1f - _weather.Cloud * 0.85f;
+
+            if (_moonHalo != null)
+                _moonHalo.color = MoonColor.WithAlpha((0.08f + night * 0.3f) * clear * (0.9f + 0.1f * Mathf.Sin(t * 0.4f)));
+            foreach (Star s in _stars)
+            {
+                float tw = 0.55f + 0.45f * Mathf.Sin(t * s.Rate + s.Phase);
+                s.Image.color = Color.white.WithAlpha(Mathf.Clamp01(night * 1.4f - 0.3f) * s.Base * tw * clear);
+            }
+            float sun = Mathf.Clamp01((daylight - 0.45f) / 0.4f) * clear;
+            foreach (Ray r in _rays)
+                r.Image.color = SunColor.WithAlpha(sun * r.Base * 0.16f * (0.65f + 0.35f * Mathf.Sin(t * 0.21f + r.Phase)));
+
+            foreach (Lamp l in _lamps)
+            {
+                float ft = t + l.Seed;
+                float flicker = 0.9f + 0.05f * Mathf.Sin(ft * 2.1f) + 0.03f * Mathf.Sin(ft * 5.7f) + 0.02f * Mathf.Sin(ft * 13f);
+                // A rare gutter: the flame dips for a moment.
+                if (Mathf.Sin(ft * 0.37f) > 0.995f) flicker *= 0.6f;
+                float on = 0.3f + night * 0.7f;
+                l.Halo.color = LampColor.WithAlpha(0.32f * on * flicker);
+                l.Core.color = Color.white.WithAlpha(0.55f * on * flicker);
+                l.Shaft.color = LampColor.WithAlpha((0.05f + night * 0.14f) * flicker);
+            }
+
+            for (int i = _puffs.Count - 1; i >= 0; i--)
+            {
+                Puff p = _puffs[i];
+                p.Age += dt;
+                float u = p.Age / p.Life;
+                if (u >= 1f)
+                {
+                    p.Image.gameObject.SetActive(false);
+                    _puffs.RemoveAt(i);
+                    _puffPool.Push(p);
+                    continue;
+                }
+                // Rises fast at first, then slows and spreads like real steam.
+                float rise = 1f - (1f - u) * (1f - u);
+                RectTransform rt = p.Image.rectTransform;
+                rt.anchoredPosition = p.Origin + p.Drift * (rise * p.Life);
+                rt.sizeDelta = Vector2.one * p.Size * (0.6f + rise * 2.2f);
+                rt.localRotation *= Quaternion.Euler(0f, 0f, dt * 12f);
+                float a = Mathf.Sin(u * Mathf.PI) * (u < 0.15f ? u / 0.15f : 1f);
+                p.Image.color = Color.Lerp(SteamColor, LampColor, night * 0.15f).WithAlpha(a * 0.32f);
+            }
+
+            UpdateWeather(dt, night);
+        }
+
+        private void UpdateWeather(float dt, float night)
+        {
+            if (_weatherLayer == null) return;
+            Rect r = _weatherLayer.rect;
+            _gloom.color = GloomColor.WithAlpha(_weather.Cloud * 0.12f + Mathf.Max(_weather.Rain, _weather.Snow) * 0.16f + _weather.Fog * 0.06f);
+
+            int rainOn = Mathf.RoundToInt(_rain.Count * Mathf.Clamp01(_weather.Rain * 1.4f));
+            for (int i = 0; i < _rain.Count; i++)
+            {
+                Drop d = _rain[i];
+                bool on = i < rainOn;
+                if (d.Image.enabled != on) d.Image.enabled = on;
+                if (!on) continue;
+                d.Pos.y -= d.Speed * dt;
+                d.Pos.x -= d.Speed * 0.21f * dt * (r.height / Mathf.Max(1f, r.width));
+                if (d.Pos.y < -0.05f) { d.Pos.y = 1.05f; d.Pos.x = Next() * 1.15f; }
+                if (d.Pos.x < -0.05f) d.Pos.x += 1.1f;
+                RectTransform rt = d.Image.rectTransform;
+                rt.anchoredPosition = new Vector2(d.Pos.x * r.width, d.Pos.y * r.height);
+                rt.sizeDelta = new Vector2(2.2f, d.Length) * _scale * 1.4f;
+                d.Image.color = RainColor.WithAlpha(0.18f + 0.22f * _weather.Rain);
+            }
+            int snowOn = Mathf.RoundToInt(_snow.Count * Mathf.Clamp01(_weather.Snow * 1.4f));
+            for (int i = 0; i < _snow.Count; i++)
+            {
+                Drop d = _snow[i];
+                bool on = i < snowOn;
+                if (d.Image.enabled != on) d.Image.enabled = on;
+                if (!on) continue;
+                d.Phase += dt;
+                d.Pos.y -= d.Speed * dt;
+                d.Pos.x += Mathf.Sin(d.Phase * 0.8f + i) * 0.015f * dt;
+                if (d.Pos.y < -0.05f) { d.Pos.y = 1.05f; d.Pos.x = Next(); }
+                RectTransform rt = d.Image.rectTransform;
+                rt.anchoredPosition = new Vector2(d.Pos.x * r.width, d.Pos.y * r.height);
+                rt.sizeDelta = Vector2.one * d.Length * _scale * 1.6f;
+                d.Image.color = Color.white.WithAlpha(0.55f + 0.3f * _weather.Snow - night * 0.15f);
+            }
+        }
+    }
+}

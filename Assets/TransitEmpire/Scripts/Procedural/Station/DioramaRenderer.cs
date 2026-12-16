@@ -23,6 +23,10 @@ namespace TransitEmpire.Procedural
         public float[] TrackScales;
         /// <summary>Normalised height of each platform's walking surface (where travellers stand).</summary>
         public float[] PlatformTops;
+        /// <summary>Normalised positions of the shed's hanging lamps (for live light halos).</summary>
+        public Vec2[] Lamps = Array.Empty<Vec2>();
+        /// <summary>Normalised position of the moon in the sky layer.</summary>
+        public Vec2 Moon;
     }
 
     /// <summary>
@@ -43,21 +47,25 @@ namespace TransitEmpire.Procedural
         public static DioramaLayers Render(string theme, SiteFeature features, int platforms, int seed, int width = 2048, int height = 768)
         {
             var rng = new Rng(seed);
+            var lamps = new List<Vec2>();
             var layers = new DioramaLayers
             {
-                Sky = RenderSky(width, height, rng),
+                Sky = RenderSky(width, height, rng, out Vec2 moon),
                 Far = RenderFar(width, height, features, new Rng(MathUtil.Hash(seed, 1))),
                 Mid = RenderMid(width, height, features, new Rng(MathUtil.Hash(seed, 2))),
                 City = RenderCity(width, height, theme, features, new Rng(MathUtil.Hash(seed, 3))),
-                Shed = RenderShed(width, height, new Rng(MathUtil.Hash(seed, 4))),
+                Shed = RenderShed(width, height, new Rng(MathUtil.Hash(seed, 4)), lamps),
             };
+            layers.Moon = new Vec2(moon.x / width, moon.y / height);
+            layers.Lamps = new Vec2[lamps.Count];
+            for (int i = 0; i < lamps.Count; i++) layers.Lamps[i] = new Vec2(lamps[i].x / width, lamps[i].y / height);
             layers.Platform = RenderPlatform(width, height, Math.Max(1, Math.Min(3, platforms)), out layers.TrackHeights, out layers.TrackScales, out layers.PlatformTops);
             return layers;
         }
 
         // ------------------------------------------------------------------ sky
 
-        private static Image RenderSky(int w, int h, Rng rng)
+        private static Image RenderSky(int w, int h, Rng rng, out Vec2 moon)
         {
             var img = new Image(w, h);
             var p = new Painter(img);
@@ -69,6 +77,7 @@ namespace TransitEmpire.Procedural
             }
             // A pale, cold moon.
             float mx = w * rng.Range(0.62f, 0.85f), my = h * rng.Range(0.68f, 0.82f);
+            moon = new Vec2(mx, my);
             p.Glow(mx, my, h * 0.45f, Palette.Moonlight, 0.18f);
             p.Glow(mx, my, h * 0.13f, Palette.Moonlight, 0.45f);
             p.Circle(mx, my, h * 0.045f, Rgba.Lerp(Palette.Moonlight, Rgba.White, 0.3f));
@@ -378,7 +387,7 @@ namespace TransitEmpire.Procedural
 
         // ------------------------------------------------------------------ station shed & platforms
 
-        private static Image RenderShed(int w, int h, Rng rng)
+        private static Image RenderShed(int w, int h, Rng rng, List<Vec2> lamps)
         {
             var img = new Image(w, h);
             var p = new Painter(img);
@@ -417,6 +426,7 @@ namespace TransitEmpire.Procedural
                     p.Circle(lx, baseY + rise * 0.69f, 6f, ShedColor);
                     lp.Glow(lx, baseY + rise * 0.68f, 60f, Palette.Lantern, 0.55f);
                     lp.Circle(lx, baseY + rise * 0.68f, 4f, Palette.Lantern);
+                    lamps.Add(new Vec2(lx, baseY + rise * 0.68f));
                 }
             }
             // Station clock.

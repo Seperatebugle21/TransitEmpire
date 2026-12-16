@@ -20,6 +20,7 @@ namespace TransitEmpire.Game
             public float Pop = 1f;
             public bool LabelVisible = true;
             public float LabelAlpha = 1f;
+            public float Flicker;
         }
 
         private readonly Transform _root;
@@ -34,6 +35,7 @@ namespace TransitEmpire.Game
         private float _declutterTimer;
 
         public const float MarkerPixels = 46f;
+        private static readonly Color LampColor = Conversions.Hex("#F0C98A");
 
         public StationLayer(Transform parent, SpriteFactory sprites, GameData data)
         {
@@ -58,8 +60,10 @@ namespace TransitEmpire.Game
             var m = new Marker { Root = new GameObject("Station " + s.Name).transform };
             m.Root.SetParent(_root, false);
             m.Root.position = s.Position.ToWorld();
-            m.Glow = MapUtil.CreateSprite("Glow", m.Root, _sprites.Glow, MapSorting.StationGlow, UiTheme.Accent.WithAlpha(0f));
-            m.Glow.transform.localScale = Vector3.one * 2.4f;
+            m.Glow = MapUtil.CreateSprite("Glow", m.Root, _sprites.LightPool, MapSorting.StationGlow, LampColor.WithAlpha(0f));
+            m.Glow.sharedMaterial = MaterialLibrary.Glow;
+            m.Glow.transform.localScale = Vector3.one * 2.6f;
+            m.Flicker = s.Id * 2.37f;
             m.Icon = MapUtil.CreateSprite("Icon", m.Root, _sprites.StationMarker(theme.icon ?? theme.id, theme.color), MapSorting.Stations, Color.white);
             m.Label = MapUtil.CreateLabel("Label", m.Root, UiTheme.SemiBold, MapSorting.Labels, 5.4f, UiTheme.Text);
             m.Label.text = s.Name.ToUpperInvariant();
@@ -86,7 +90,11 @@ namespace TransitEmpire.Game
                 if (m.Root.gameObject.activeSelf != visible) m.Root.gameObject.SetActive(visible);
                 if (!visible) continue;
                 m.Root.localScale = Vector3.one * (_scale * m.Pop);
-                m.Glow.color = UiTheme.Accent.WithAlpha(0.08f + night * 0.32f);
+                // Gas-lamp flicker: two slow sines and a faint fast shimmer, per station.
+                float t = Time.time + m.Flicker;
+                float flicker = 0.88f + 0.07f * Mathf.Sin(t * 1.7f) + 0.04f * Mathf.Sin(t * 4.3f + 1f) + 0.03f * Mathf.Sin(t * 11f);
+                m.Glow.color = LampColor.WithAlpha((0.1f + night * 0.55f) * flicker);
+                m.Glow.transform.localScale = Vector3.one * (2.2f + night * 1.4f);
             }
             _declutterTimer -= Time.unscaledDeltaTime;
             if (_declutterTimer <= 0f)
