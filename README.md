@@ -22,9 +22,9 @@ on their own, passengers pay when they arrive, and the map slowly comes out of t
 | --- | --- |
 | Simulation (world generation, cities, passengers, trains, economy, events, upgrades, saves) | Implemented, engine-free, covered by 18 headless tests |
 | Procedural art and audio (terrain, fog, sprites, dioramas, icons, SFX, generative music) | Implemented, rendered and inspected headlessly (see `Docs/Previews`) |
-| Unity layer (map, station view, UI, input, audio playback, boot) | Implemented and **type-checked** against Unity reference assemblies and package API stubs. It has **not yet been run inside the Unity Editor or on a device**. Expect some layout and tuning work after the first run. |
-| Editor setup and build menu | Type-checked. Run once in Unity to confirm. |
-| GitHub Actions IPA workflow | Written. The first real run needs your Unity licence secrets. |
+| Unity layer (map, station view, UI, input, audio playback, boot) | Implemented; compiles in Unity 6000.0.40f1 and builds for iOS in CI without errors or warnings. It has **not yet been played in the Editor or on a device**. Expect some layout and tuning work after the first run. |
+| Editor setup and build menu | Runs in CI (batch mode) before every iOS build. Not yet tried interactively. |
+| GitHub Actions IPA workflow | Working: produces `TransitEmpire-unsigned.ipa` (about 38 MB) with Xcode 16.4. |
 
 ## Features
 
