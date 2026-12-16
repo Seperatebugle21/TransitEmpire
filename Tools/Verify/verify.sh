@@ -9,7 +9,7 @@ set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 cd "$here"
 fail=0
-[ -d out/unityrefs ] || ./UnityCheck/fetch-unity-refs.sh
+if [ ! -f out/unityrefs/UnityEngine.CoreModule.dll ]; then ./UnityCheck/fetch-unity-refs.sh || { echo "Could not fetch Unity reference assemblies"; exit 1; }; fi
 
 echo "== Core assemblies"; dotnet build Core -nologo -v q || fail=1
 echo "== Tests"; dotnet run --project Tests -c Release -- tests || fail=1
