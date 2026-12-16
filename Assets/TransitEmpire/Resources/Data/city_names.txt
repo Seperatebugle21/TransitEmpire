@@ -1,0 +1,331 @@
+# Transit Empire — fictional city names.
+# One name per line. Lines starting with # are comments. Add as many as you like:
+# names are drawn at random without repetition within a save, and a syllable
+# generator takes over if a save ever discovers more cities than this list holds.
+Veloria
+Norwyn
+Marinth
+Solvane
+Vireon
+Kastell
+Bravik
+Lunaris
+Eryndale
+Valmere
+Ashgrove
+Brightwater
+Caldris
+Dunmarrow
+Elsworth
+Fenmoor
+Galveth
+Harrowgate
+Ilmaren
+Jorvale
+Kelderan
+Larkspire
+Morrowmere Cross
+Nythera
+Oakhollow
+Pellandor
+Quillmere
+Rosvane
+Saltmarch
+Thornwick
+Ulvaren
+Vantagrad
+Westerholm
+Yarrowdeep
+Zephyrine
+Aberlune
+Belcastra
+Corvallin
+Deepmere
+Emberfall
+Frostholm
+Glimmerdale
+Hollowmere
+Isenmoor
+Juniper Rise
+Kingsreach
+Lowenfeld
+Mirethorn
+Northvale
+Ostrevane
+Pinecrest
+Quarrystone
+Ravensholt
+Silverbeck
+Tidewater
+Underhill
+Verdance
+Whitlow
+Yewbridge
+Zarovin
+Amberlynn
+Blackmere
+Coldharrow
+Drovemoor
+Eastmarch
+Falconreach
+Greyhaven
+Heathmoor Fell
+Ironwood
+Jadeport
+Kestrel Bay
+Lanternfall
+Mossbank
+Nettlefield
+Oldcastle Moor
+Pewterholm
+Queensmere
+Rimeford
+Stonehallow
+Tallowmere
+Umberlake
+Vespergate
+Willowmere
+Yarnford
+Zelmora
+Aldervane
+Briarwick
+Cindermoor
+Dawnhollow
+Elmsreach
+Fairhaven Sound
+Gildenmoor
+Hearthvale
+Ivorhill
+Jasperwick
+Kilnmoor
+Lindenfall
+Marrowgate
+Nightingale Cross
+Ormsby Reach
+Pinewatch
+Quietwater
+Redcliffe Hollow
+Sablemoor
+Thistledown
+Upperton Vale
+Valecrest
+Wrenfield
+Yewmarch
+Zennor Rise
+Arvandel
+Bellmora
+Castellune
+Drevnik
+Estravel
+Florimonde
+Galtaria
+Hesperion
+Istrava
+Jovanne
+Karvellis
+Lucendra
+Montvasse
+Nerevale
+Orvieda
+Pallasdor
+Quelvaria
+Rhovanne
+Sestrava
+Tarvelle
+Umbraine
+Vellacourt
+Wistaria
+Xandrell
+Ysolde
+Zandaria
+Andovar
+Brenmark
+Calvinor
+Dalmaris
+Elvanholm
+Fjordvik
+Grimsvald
+Hallvard
+Isfjell
+Jarnheim
+Kvarstad
+Lindvik
+Moravik
+Nordhavn Reach
+Oskarvale
+Pettersholm
+Ravnfell
+Skarnes
+Tindholm
+Ulfsby
+Varnholt
+Vinterlund
+Ystervik
+Aurenna
+Belavista Hollow
+Coralline
+Duskmere
+Estuaria
+Foamreach
+Gullcrest
+Harborlight
+Isleward
+Jettyport
+Kelpmoor
+Lighthaven
+Mariners Rest
+Nautilia
+Oysterhollow
+Pearlstrand
+Quayside
+Reefholm
+Seaglass
+Tidehollow
+Undertow
+Vastmere
+Wavecrest
+Anvilton
+Bellows End
+Cogsworth
+Dynamo Ridge
+Engineholm
+Forgefield
+Gearhaven
+Hammerfell Cross
+Ironmouth
+Kilnsworth
+Locomotive Rise
+Millrace
+Nailsbury
+Ore Hollow
+Pistonbridge
+Riveton
+Smeltwick
+Tinworth
+Weldmoor
+Arcadia Vale
+Bastion Hill
+Citadel Rock
+Dominion
+Empyrea
+Fortunis
+Glorimund
+Hallowmark
+Imperion
+Jubilee
+Kingsholm Major
+Laurelgate
+Majestic Rise
+Novaterra
+Ovalis
+Paragon
+Regalia
+Sovereign Reach
+Triumvia
+Unity Crossing
+Valoris
+Aetheria
+Binaryvale
+Circuitry
+Datapoint
+Electra
+Fluxhaven
+Gridmere
+Helix
+Ionvale
+Kernel Rise
+Lumenpark
+Neonmere
+Optica
+Photonia
+Quantia
+Radiant Fields
+Siliconia
+Turivale
+Voltane Ridge
+Wavelength
+Bramblecote
+Cowslip
+Dewbury
+Elderberry Green
+Furrowfield
+Gorseway
+Hayloft
+Inglenook
+Kettlemere Dale
+Lambsdown
+Meadowsweet
+Nuthollow
+Orchardmere
+Pasture Hill
+Rushmere Green
+Sheafbrook
+Tumbledown
+Wheatsheaf
+Yeomanry
+Abbotsmere
+Basilica Rise
+Cantorvale
+Duomora
+Etherea
+Frescoa
+Gallery Hill
+Hymnal Cross
+Iconium Vale
+Lyricca
+Muselle
+Nocturne
+Operetta
+Palette Bay
+Rhapsodia
+Sonnetmere
+Tapestry
+Vellum
+Bazaarvale
+Copperport
+Ducat Cross
+Emporia
+Florin Hill
+Guildmere
+Kronenburg Vale
+Ledgerford
+Merchantgate
+Silkroad Rise
+Talentvale
+Tradewind
+Wharfholm
+Ashmark
+Bleakmoor
+Cairnwatch
+Driftwood
+Ember Pass
+Frostgap
+Gravelpit
+Hinterland
+Lastlight
+Marrowpass
+Outpost Nine
+Pioneer Ridge
+Scree Hollow
+Timberline
+Wildreach
+Wolfsgate
+Avelaine
+Brisemont
+Celestine
+Doriane
+Eloria
+Fiorella
+Genevra
+Hollandine
+Isaline
+Jessamine
+Liraelle
+Mireille
+Noemira
+Ondine
+Perrine
+Rosalind Vale
+Seraphel
+Thessoria Rise
+Valentine Moor

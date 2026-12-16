@@ -1,0 +1,5 @@
+<!-- Keeps types that Newtonsoft.Json creates through reflection (save files, JSON data)
+     from being stripped by IL2CPP managed code stripping on iOS. -->
+<linker>
+  <assembly fullname="TransitEmpire.Simulation" preserve="all" />
+</linker>

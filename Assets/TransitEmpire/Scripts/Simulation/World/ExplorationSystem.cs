@@ -1,0 +1,357 @@
+using System;
+using System.Collections.Generic;
+
+namespace TransitEmpire.Simulation
+{
+    public struct DiscoveryResult
+    {
+        public int StationId;
+        public int RouteId;
+        public int ConnectedToStationId;
+        public int ContinentId;
+        public bool NewContinent;
+        public double Cost;
+    }
+
+    /// <summary>
+    /// Grows the network organically. A new city is found near a random existing city on an
+    /// unlocked continent (never at a random spot on the map), must respect a minimum spacing,
+    /// must sit on valid land, and is linked to the nearest suitable existing station.
+    /// Every decision uses an RNG derived from (seed, discovery number), so a world's discovery
+    /// sequence is reproducible from its seed yet unknowable in advance.
+    /// </summary>
+    public sealed class ExplorationSystem
+    {
+        private readonly GameData _data;
+        private readonly WorldMap _world;
+        private readonly TransportNetwork _network;
+        private readonly CityFactory _cities;
+        private readonly UpgradeSystem _upgrades;
+        private readonly HashSet<int> _usedSites = new HashSet<int>();
+        private readonly HashSet<int> _unlocked = new HashSet<int>();
+
+        public ExplorationSystem(GameData data, WorldMap world, TransportNetwork network, CityFactory cities, UpgradeSystem upgrades)
+        {
+            _data = data;
+            _world = world;
+            _network = network;
+            _cities = cities;
+            _upgrades = upgrades;
+        }
+
+        public IEnumerable<int> UnlockedContinents => _unlocked;
+        public int UnlockedCount => _unlocked.Count;
+        public bool IsUnlocked(int continentId) => _unlocked.Contains(continentId);
+        public void MarkUnlocked(int continentId) => _unlocked.Add(continentId);
+        public void MarkSiteUsed(int siteId) => _usedSites.Add(siteId);
+
+        private WorldConfig Cfg => _data.Balance.world;
+
+        // ------------------------------------------------------------------ costs & status
+
+        public double NextCityCost => Pricing.ExplorationCost(_data.Balance.exploration, _network.Stations.Count + 1);
+
+        /// <summary>The next continent that can be opened, or -1 when all are open.</summary>
+        public int NextLockedContinent
+        {
+            get
+            {
+                for (int i = 0; i < _world.Continents.Count; i++) if (!_unlocked.Contains(i)) return i;
+                return -1;
+            }
+        }
+
+        public int StationsRequiredFor(int continentId)
+        {
+            List<int> req = _data.Balance.exploration.continentStationRequirements;
+            int index = Math.Max(0, continentId - 1);
+            if (req.Count == 0) return 10 * continentId;
+            if (index < req.Count) return req[index];
+            int last = req[req.Count - 1];
+            return last + (index - req.Count + 1) * 12;
+        }
+
+        public double ContinentCost(int continentId) =>
+            Pricing.RoundNicely(NextCityCost * _data.Balance.exploration.continentCostMultiplier * (1.0 + 0.5 * Math.Max(0, continentId - 1)));
+
+        public bool HasRemainingSites()
+        {
+            foreach (int c in _unlocked)
+                foreach (int siteId in _world.Continents[c].SiteIds)
+                    if (IsSiteFree(siteId)) return true;
+            return false;
+        }
+
+        // ------------------------------------------------------------------ discovery
+
+        public Station CreateStartingCity(int seed)
+        {
+            var rng = new Rng(MathUtil.Hash(seed, 0xD15C, 0));
+            Continent start = _world.Continents[0];
+            _unlocked.Add(0);
+            // The first city sits near the heart of the starting continent.
+            CitySite best = null;
+            float bestScore = float.MaxValue;
+            foreach (int siteId in start.SiteIds)
+            {
+                CitySite site = _world.Sites[siteId];
+                float score = Vec2.Distance(site.Position, start.Center) * rng.Range(0.85f, 1.15f);
+                if (site.Has(SiteFeature.Highland)) score *= 1.4f;
+                if (score < bestScore) { bestScore = score; best = site; }
+            }
+            if (best == null) throw new InvalidOperationException("Starting continent has no city sites.");
+            return CreateStation(best, rng, -1);
+        }
+
+        public bool TryDiscover(int seed, out DiscoveryResult result)
+        {
+            result = default;
+            int index = _network.Stations.Count;
+            var rng = new Rng(MathUtil.Hash(seed, 0xD15C, index));
+
+            int continent = PickContinent(rng);
+            if (continent < 0) return false;
+
+            Station origin = PickOrigin(rng, continent);
+            CitySite site = origin != null ? PickSiteNear(rng, origin, continent) : null;
+            if (site == null) site = PickAnySite(rng, continent);
+            if (site == null) return false;
+
+            Station station = CreateStation(site, rng, origin != null ? origin.ThemeIndex : -1);
+            Station target = FindConnectionTarget(station, continent);
+            Route route = target != null ? Connect(station, target, false) : null;
+
+            result = new DiscoveryResult
+            {
+                StationId = station.Id,
+                RouteId = route != null ? route.Id : -1,
+                ConnectedToStationId = target != null ? target.Id : -1,
+                ContinentId = continent,
+            };
+            return true;
+        }
+
+        /// <summary>Opens a new continent: founds a port city there and links it across the sea.</summary>
+        public bool TryOpenContinent(int seed, int continentId, out DiscoveryResult result)
+        {
+            result = default;
+            if (continentId < 0 || continentId >= _world.Continents.Count || _unlocked.Contains(continentId)) return false;
+            var rng = new Rng(MathUtil.Hash(seed, 0xC047, continentId));
+            Continent cont = _world.Continents[continentId];
+
+            // Find the (site, existing station) pair with the shortest sea crossing, preferring coastal sites.
+            CitySite bestSite = null;
+            Station bestStation = null;
+            float bestScore = float.MaxValue;
+            foreach (int siteId in cont.SiteIds)
+            {
+                CitySite site = _world.Sites[siteId];
+                if (!IsSiteFree(siteId)) continue;
+                float coastalFactor = site.Has(SiteFeature.Coastal) ? 1f : 1.35f;
+                foreach (Station s in _network.Stations)
+                {
+                    float d = Vec2.Distance(site.Position, s.Position) * coastalFactor * rng.Range(0.95f, 1.05f);
+                    if (d < bestScore) { bestScore = d; bestSite = site; bestStation = s; }
+                }
+            }
+            if (bestSite == null || bestStation == null) return false;
+
+            _unlocked.Add(continentId);
+            Station station = CreateStation(bestSite, rng, -1);
+            Route route = Connect(station, bestStation, true);
+            result = new DiscoveryResult
+            {
+                StationId = station.Id,
+                RouteId = route.Id,
+                ConnectedToStationId = bestStation.Id,
+                ContinentId = continentId,
+                NewContinent = true,
+            };
+            return true;
+        }
+
+        private int PickContinent(Rng rng)
+        {
+            var ids = new List<int>();
+            var weights = new List<float>();
+            foreach (int c in _unlocked)
+            {
+                int free = 0, owned = 0;
+                foreach (int siteId in _world.Continents[c].SiteIds) if (IsSiteFree(siteId)) free++;
+                foreach (Station s in _network.Stations) if (s.ContinentId == c) owned++;
+                if (free == 0) continue;
+                ids.Add(c);
+                // Younger, emptier continents attract more exploration.
+                weights.Add(MathUtil.Sqrt(free) / (1f + owned * 0.08f));
+            }
+            int pick = rng.WeightedIndex(weights);
+            return pick >= 0 ? ids[pick] : -1;
+        }
+
+        private Station PickOrigin(Rng rng, int continent)
+        {
+            var candidates = new List<Station>();
+            var weights = new List<float>();
+            foreach (Station s in _network.Stations)
+            {
+                if (s.ContinentId != continent) continue;
+                candidates.Add(s);
+                // Prefer stations with few links so the network branches like a real one.
+                weights.Add(1f / (1f + s.RouteIds.Count * 0.7f));
+            }
+            int pick = rng.WeightedIndex(weights);
+            return pick >= 0 ? candidates[pick] : null;
+        }
+
+        private CitySite PickSiteNear(Rng rng, Station origin, int continent)
+        {
+            float rMin = Cfg.expansionRadiusMin, rMax = Cfg.expansionRadiusMax;
+            var candidates = new List<CitySite>();
+            var weights = new List<float>();
+            for (int growth = 0; growth < 6; growth++)
+            {
+                candidates.Clear();
+                weights.Clear();
+                foreach (int siteId in _world.Continents[continent].SiteIds)
+                {
+                    if (!IsSiteFree(siteId)) continue;
+                    CitySite site = _world.Sites[siteId];
+                    float d = Vec2.Distance(site.Position, origin.Position);
+                    if (d < rMin || d > rMax) continue;
+                    if (!RespectsSpacing(site.Position)) continue;
+                    candidates.Add(site);
+                    weights.Add(SiteAppeal(site));
+                }
+                if (candidates.Count > 0) break;
+                rMax *= 1.4f;
+                rMin *= 0.85f;
+            }
+            int pick = rng.WeightedIndex(weights);
+            return pick >= 0 ? candidates[pick] : null;
+        }
+
+        private CitySite PickAnySite(Rng rng, int continent)
+        {
+            CitySite best = null;
+            float bestScore = float.MaxValue;
+            foreach (int siteId in _world.Continents[continent].SiteIds)
+            {
+                if (!IsSiteFree(siteId)) continue;
+                CitySite site = _world.Sites[siteId];
+                float nearest = float.MaxValue;
+                foreach (Station s in _network.Stations)
+                    if (s.ContinentId == continent) nearest = Math.Min(nearest, Vec2.Distance(s.Position, site.Position));
+                if (nearest == float.MaxValue) nearest = 0f;
+                float score = nearest * rng.Range(0.9f, 1.1f);
+                if (score < bestScore) { bestScore = score; best = site; }
+            }
+            return best;
+        }
+
+        private static float SiteAppeal(CitySite site)
+        {
+            float w = 1f;
+            if (site.Has(SiteFeature.River)) w *= 1.4f;
+            if (site.Has(SiteFeature.Coastal)) w *= 1.25f;
+            if (site.Has(SiteFeature.Highland)) w *= 0.7f;
+            if (site.Has(SiteFeature.Desert)) w *= 0.75f;
+            return w;
+        }
+
+        private bool IsSiteFree(int siteId) => !_usedSites.Contains(siteId);
+
+        private bool RespectsSpacing(Vec2 p)
+        {
+            float min = Cfg.minCityDistance;
+            foreach (Station s in _network.Stations)
+                if (Vec2.Distance(s.Position, p) < min) return false;
+            return true;
+        }
+
+        private Station CreateStation(CitySite site, Rng rng, int originTheme)
+        {
+            int discoveryIndex = _network.Stations.Count;
+            int themeIndex = _cities.RollTheme(rng, site, discoveryIndex, _network.Stations, originTheme);
+            ThemeDefinition theme = _data.Themes[themeIndex];
+            string name = _cities.RollName(rng);
+            _cities.MarkUsed(name);
+            float population = _cities.RollPopulation(rng, theme);
+            var station = new Station
+            {
+                SiteId = site.Id,
+                ContinentId = site.ContinentId,
+                Position = site.Position,
+                Name = name,
+                ThemeIndex = themeIndex,
+                BasePopulation = population,
+                Population = population,
+                DiscoveryIndex = discoveryIndex,
+                Features = site.Features,
+                UpgradeLevels = _upgrades.CreateStationLevels(),
+                Description = _cities.RollDescription(rng, theme, site, name, _world.Continents[site.ContinentId].Name),
+            };
+            _usedSites.Add(site.Id);
+            return _network.AddStation(station);
+        }
+
+        /// <summary>
+        /// Nearest station on the same continent whose straight-line connection does not require
+        /// an unreasonable water crossing. Falls back to the plain nearest station.
+        /// </summary>
+        private Station FindConnectionTarget(Station station, int continent)
+        {
+            var sorted = new List<Station>();
+            foreach (Station s in _network.Stations)
+                if (s.Id != station.Id && s.ContinentId == continent) sorted.Add(s);
+            if (sorted.Count == 0) return null;
+            sorted.Sort((a, b) => Vec2.SqrDistance(a.Position, station.Position).CompareTo(Vec2.SqrDistance(b.Position, station.Position)));
+            int checks = Math.Min(4, sorted.Count);
+            for (int i = 0; i < checks; i++)
+            {
+                _world.WaterAlong(station.Position, sorted[i].Position, out float longestRun);
+                if (longestRun <= Cfg.maxWaterCrossing) return sorted[i];
+            }
+            return sorted[0];
+        }
+
+        public Route Connect(Station a, Station b, bool overseas)
+        {
+            var route = new Route { A = a.Id, B = b.Id, Overseas = overseas };
+            route.SetPath(RouteGeometry.Build(_world, a.Position, b.Position, overseas, MathUtil.Hash(_world.Seed, Math.Min(a.Id, b.Id), Math.Max(a.Id, b.Id))));
+            return _network.AddRoute(route);
+        }
+
+        /// <summary>Recreates a saved station exactly (used by the loader).</summary>
+        public Station RestoreStation(SavedStation saved)
+        {
+            CitySite site = _world.Sites[saved.site];
+            int themeIndex = Math.Max(0, _data.ThemeIndex(saved.theme));
+            var station = new Station
+            {
+                SiteId = site.Id,
+                ContinentId = site.ContinentId,
+                Position = site.Position,
+                Name = saved.name,
+                ThemeIndex = themeIndex,
+                BasePopulation = saved.basePopulation,
+                Population = saved.population,
+                DiscoveryIndex = saved.discoveryIndex,
+                Features = site.Features,
+                UpgradeLevels = _upgrades.CreateStationLevels(),
+                Description = saved.description,
+                RevenueTotal = saved.revenue,
+                PassengersDelivered = saved.delivered,
+                PassengersDeparted = saved.departed,
+            };
+            if (saved.upgrades != null)
+                foreach (KeyValuePair<string, int> kv in saved.upgrades)
+                {
+                    int u = _data.UpgradeIndex(kv.Key);
+                    if (u >= 0) station.UpgradeLevels[u] = Math.Min(kv.Value, _data.Upgrades[u].maxLevel);
+                }
+            _usedSites.Add(site.Id);
+            _cities.MarkUsed(saved.name);
+            return _network.AddStation(station);
+        }
+    }
+}

@@ -1,0 +1,22 @@
+{
+    "name": "TransitEmpire.Game",
+    "rootNamespace": "TransitEmpire.Game",
+    "references": [
+        "TransitEmpire.Simulation",
+        "TransitEmpire.Procedural",
+        "Unity.InputSystem",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "Newtonsoft.Json.dll"
+    ],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

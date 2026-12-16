@@ -1,0 +1,138 @@
+[
+  {
+    "id": "industrial", "name": "Industrial", "cityLabel": "Industrial City", "color": "#B07A5A", "icon": "industrial",
+    "weight": 16, "tags": ["industry", "workers"],
+    "populationMin": 60000, "populationMax": 190000,
+    "demand": 1.05, "fareMultiplier": 0.95, "vipChanceMultiplier": 0.6,
+    "upgradeCostMultiplier": 0.9, "upgradeEffectMultiplier": 1.0, "growthMultiplier": 1.1,
+    "passengerWeights": { "standard": 0.35, "worker": 0.5, "business": 0.1, "tourist": 0.05 },
+    "attractiveness": { "worker": 2.2, "business": 0.9, "tourist": 0.4, "standard": 1.0 },
+    "featurePreference": { "river": 1.6, "mountain": 1.4, "coastal": 1.1, "desert": 0.6 },
+    "descriptions": [
+      "A soot-stained industrial town {setting}, where the shift whistle sets the rhythm of every day.",
+      "Foundries and long brick sheds crowd the line {setting}. Workers pour onto the platforms at dawn.",
+      "A hard, honest place {setting}, built on iron and steam and the people who keep them running.",
+      "Chimneys rise through the haze {setting}. Strong, steady demand from the factory crowds."
+    ],
+    "bonuses": ["Worker passengers ×2.2 demand as a destination", "Station upgrades 10% cheaper"]
+  },
+  {
+    "id": "coastal", "name": "Coastal", "cityLabel": "Coastal City", "color": "#6FA3AE", "icon": "coastal",
+    "weight": 14, "tags": ["tourism", "sea"],
+    "populationMin": 40000, "populationMax": 150000,
+    "demand": 0.95, "fareMultiplier": 1.05, "vipChanceMultiplier": 1.1,
+    "upgradeCostMultiplier": 1.0, "upgradeEffectMultiplier": 1.0, "growthMultiplier": 1.0,
+    "passengerWeights": { "standard": 0.45, "worker": 0.15, "business": 0.1, "tourist": 0.3 },
+    "attractiveness": { "tourist": 2.4, "standard": 1.1, "worker": 0.6, "business": 0.8 },
+    "requiresFeatures": ["coastal"],
+    "featurePreference": { "river": 1.2 },
+    "descriptions": [
+      "Salt air and grey gulls {setting}. Visitors arrive in waves when the season turns.",
+      "A harbour town {setting}, its lighthouse blinking patiently over the cold water.",
+      "Pale cottages stack up the cliffs {setting}. Tourists love the long, quiet promenade.",
+      "Fishing boats and old piers {setting}. The sea brings travellers, and takes some home again."
+    ],
+    "bonuses": ["Tourists ×2.4 drawn here", "Boosted during Tourism Season"]
+  },
+  {
+    "id": "technology", "name": "Technology", "cityLabel": "Technology Hub", "color": "#8A97C9", "icon": "technology",
+    "weight": 9, "tags": ["tech", "business"],
+    "populationMin": 70000, "populationMax": 200000,
+    "demand": 1.0, "fareMultiplier": 1.15, "vipChanceMultiplier": 1.4,
+    "upgradeCostMultiplier": 1.05, "upgradeEffectMultiplier": 1.3, "growthMultiplier": 1.2,
+    "passengerWeights": { "standard": 0.35, "worker": 0.1, "business": 0.45, "tourist": 0.1 },
+    "attractiveness": { "business": 2.0, "standard": 1.0, "tourist": 0.8, "worker": 0.7 },
+    "featurePreference": { "plains": 1.3, "coastal": 1.2, "forest": 0.8 },
+    "minDiscoveryIndex": 2,
+    "descriptions": [
+      "Glass towers hum softly {setting}, lit late into the night by restless engineers.",
+      "A research city {setting}. Premium travellers expect the trains to run on the second.",
+      "Laboratories and quiet campuses {setting}, where tomorrow is assembled one prototype at a time."
+    ],
+    "bonuses": ["Station upgrades 30% more effective", "More business and VIP travellers"]
+  },
+  {
+    "id": "cultural", "name": "Cultural", "cityLabel": "Cultural City", "color": "#A884A8", "icon": "cultural",
+    "weight": 10, "tags": ["culture", "tourism"],
+    "populationMin": 50000, "populationMax": 160000,
+    "demand": 1.0, "fareMultiplier": 1.1, "vipChanceMultiplier": 1.2,
+    "upgradeCostMultiplier": 1.0, "upgradeEffectMultiplier": 1.0, "growthMultiplier": 1.0,
+    "passengerWeights": { "standard": 0.45, "worker": 0.1, "business": 0.1, "tourist": 0.35 },
+    "attractiveness": { "tourist": 2.2, "standard": 1.2, "business": 0.8, "worker": 0.6 },
+    "featurePreference": { "river": 1.4, "highland": 1.2 },
+    "descriptions": [
+      "Old domes and quiet libraries {setting}. Festivals here draw crowds from across the continent.",
+      "A city of theatres and faded frescoes {setting}, proud of a history older than the rails.",
+      "Bells ring over cobbled squares {setting}. Every season seems to bring another celebration."
+    ],
+    "bonuses": ["Festivals strike here more often", "Tourists ×2.2 drawn here"]
+  },
+  {
+    "id": "rural", "name": "Rural", "cityLabel": "Rural Town", "color": "#8FA67E", "icon": "rural",
+    "weight": 15, "tags": ["rural", "workers"],
+    "populationMin": 20000, "populationMax": 70000,
+    "demand": 1.15, "fareMultiplier": 0.95, "vipChanceMultiplier": 0.5,
+    "upgradeCostMultiplier": 0.75, "upgradeEffectMultiplier": 1.0, "growthMultiplier": 0.8,
+    "passengerWeights": { "standard": 0.6, "worker": 0.3, "business": 0.03, "tourist": 0.07 },
+    "attractiveness": { "standard": 0.9, "worker": 1.0, "tourist": 0.7, "business": 0.4 },
+    "featurePreference": { "plains": 1.6, "forest": 1.3, "river": 1.2, "coastal": 0.8 },
+    "descriptions": [
+      "A small market town {setting}. Few passengers, but they come every single day.",
+      "Fields and stone walls {setting}. The station is the busiest building for miles.",
+      "Woodsmoke and wet hay {setting}, a sleepy halt that never quite stops running."
+    ],
+    "bonuses": ["Small but steady demand", "Station upgrades 25% cheaper"]
+  },
+  {
+    "id": "commercial", "name": "Commercial", "cityLabel": "Commercial City", "color": "#C9AE72", "icon": "commercial",
+    "weight": 11, "tags": ["business", "trade"],
+    "populationMin": 80000, "populationMax": 240000,
+    "demand": 1.3, "fareMultiplier": 1.05, "vipChanceMultiplier": 1.1,
+    "upgradeCostMultiplier": 1.1, "upgradeEffectMultiplier": 1.0, "growthMultiplier": 1.15,
+    "passengerWeights": { "standard": 0.4, "worker": 0.15, "business": 0.35, "tourist": 0.1 },
+    "attractiveness": { "business": 2.2, "standard": 1.3, "worker": 1.1, "tourist": 0.9 },
+    "featurePreference": { "river": 1.3, "coastal": 1.3, "plains": 1.2 },
+    "minDiscoveryIndex": 1,
+    "descriptions": [
+      "Markets and counting houses {setting}. The platforms never truly empty.",
+      "A trading city {setting}, where every train carries someone with a deal to close.",
+      "Arcades and banks line the boulevards {setting}. High traffic, all hours."
+    ],
+    "bonuses": ["Very high passenger traffic", "Business travellers ×2.2 drawn here"]
+  },
+  {
+    "id": "capital", "name": "Capital", "cityLabel": "Capital City", "color": "#C46F6A", "icon": "capital",
+    "weight": 4, "tags": ["capital", "business", "culture"],
+    "populationMin": 250000, "populationMax": 500000,
+    "demand": 1.45, "fareMultiplier": 1.2, "vipChanceMultiplier": 2.2,
+    "upgradeCostMultiplier": 1.6, "upgradeEffectMultiplier": 1.15, "growthMultiplier": 1.0,
+    "passengerWeights": { "standard": 0.45, "worker": 0.15, "business": 0.3, "tourist": 0.1 },
+    "attractiveness": { "standard": 1.6, "business": 2.0, "tourist": 1.6, "worker": 1.3 },
+    "featurePreference": { "river": 1.6, "coastal": 1.2, "highland": 0.6 },
+    "minDiscoveryIndex": 4, "maxPerContinent": 1,
+    "descriptions": [
+      "The seat of power {setting}: marble ministries, wide avenues and a station worthy of both.",
+      "A great old capital {setting}. Everyone seems to be travelling here, or away from it.",
+      "Palaces and parliaments {setting}. Dignitaries ride the rails as often as clerks."
+    ],
+    "bonuses": ["Huge demand and premium fares", "VIPs ×2.2 more common", "Upgrades cost 60% more"]
+  },
+  {
+    "id": "frontier", "name": "Frontier", "cityLabel": "Frontier Outpost", "color": "#9AA4A9", "icon": "frontier",
+    "weight": 6, "tags": ["frontier", "workers"],
+    "populationMin": 15000, "populationMax": 60000,
+    "demand": 0.9, "fareMultiplier": 1.25, "vipChanceMultiplier": 0.8,
+    "upgradeCostMultiplier": 0.85, "upgradeEffectMultiplier": 1.0, "growthMultiplier": 1.8,
+    "passengerWeights": { "standard": 0.4, "worker": 0.45, "business": 0.1, "tourist": 0.05 },
+    "attractiveness": { "worker": 1.8, "standard": 0.8, "business": 0.7, "tourist": 0.6 },
+    "requiresFeatures": ["mountain"],
+    "featurePreference": { "cold": 1.5, "highland": 1.5 },
+    "minDiscoveryIndex": 3,
+    "descriptions": [
+      "A wind-bitten outpost {setting}, a last lantern before the wilderness.",
+      "Prospectors and surveyors huddle {setting}, waiting for the next train from civilisation.",
+      "Timber shacks and a single water tower {setting}. It grows fast once the line arrives."
+    ],
+    "bonuses": ["Fares 25% higher (remote)", "Grows 80% faster with service"]
+  }
+]

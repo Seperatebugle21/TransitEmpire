@@ -1,0 +1,251 @@
+using System;
+using System.Collections.Generic;
+
+namespace TransitEmpire.Simulation
+{
+    // Plain data definitions, deserialised from the JSON files in Resources/Data.
+    // Every gameplay number lives in data so designers can rebalance without touching code,
+    // and new themes, events, upgrades and passenger types can be added by editing JSON.
+
+    [Serializable]
+    public class BalanceConfig
+    {
+        public WorldConfig world = new WorldConfig();
+        public EconomyConfig economy = new EconomyConfig();
+        public ExplorationConfig exploration = new ExplorationConfig();
+        public PassengerConfig passengers = new PassengerConfig();
+        public TrainConfig trains = new TrainConfig();
+        public StationConfig stations = new StationConfig();
+        public EventScheduleConfig events = new EventScheduleConfig();
+        public TimeConfig time = new TimeConfig();
+        public List<string> continentNames = new List<string>();
+    }
+
+    [Serializable]
+    public class WorldConfig
+    {
+        /// <summary>World size in kilometres.</summary>
+        public float width = 6400f;
+        public float height = 4000f;
+        /// <summary>Simulation grid resolution (cells along X). Height follows aspect ratio.</summary>
+        public int gridWidth = 320;
+        public int continentCount = 5;
+        public float seaLevel = 0.0f;
+        public float siteSpacing = 150f;
+        public float minCityDistance = 130f;
+        public float expansionRadiusMin = 140f;
+        public float expansionRadiusMax = 330f;
+        public float maxWaterCrossing = 60f;
+    }
+
+    [Serializable]
+    public class EconomyConfig
+    {
+        public double startingMoney = 6000;
+        public float fareBase = 8f;
+        public float farePerKm = 0.12f;
+        public float fareDistanceExponent = 1.0f;
+        public float overseasFareMultiplier = 1.35f;
+        public float offlineEarningsFraction = 0.4f;
+        public float offlineMaxHours = 4f;
+    }
+
+    [Serializable]
+    public class ExplorationConfig
+    {
+        /// <summary>Cost of discovering city #2.</summary>
+        public double baseCost = 5000;
+        /// <summary>Initial growth factor between consecutive cities.</summary>
+        public float initialGrowth = 3.0f;
+        /// <summary>Asymptotic growth factor for late game.</summary>
+        public float minimumGrowth = 1.18f;
+        /// <summary>How quickly the growth factor decays from initial to minimum (in discoveries).</summary>
+        public float growthDecay = 4f;
+        /// <summary>Number of stations required before each additional continent can be reached.</summary>
+        public List<int> continentStationRequirements = new List<int> { 8, 16, 26, 38 };
+        /// <summary>Overseas expedition cost = next city cost × this multiplier.</summary>
+        public float continentCostMultiplier = 5f;
+    }
+
+    [Serializable]
+    public class PassengerConfig
+    {
+        /// <summary>Passengers per second for a 100k population city at demand 1.</summary>
+        public float baseSpawnPerSecond = 0.9f;
+        public float populationExponent = 0.5f;
+        public float connectivityBonusPerDoubling = 0.18f;
+        public float maxConnectivityMultiplier = 3f;
+        public float gravityDistanceExponent = 0.85f;
+        public float baseVipChance = 0.004f;
+        public float vipFareMin = 3f;
+        public float vipFareMax = 5f;
+        public List<PassengerTypeDefinition> types = new List<PassengerTypeDefinition>();
+    }
+
+    [Serializable]
+    public class PassengerTypeDefinition
+    {
+        public string id;
+        public string name;
+        public string color = "#FFFFFF";
+        public float fareMultiplier = 1f;
+        public bool isVip;
+    }
+
+    [Serializable]
+    public class TrainConfig
+    {
+        /// <summary>Cruise speed in km per (real) second.</summary>
+        public float baseSpeed = 16f;
+        public float acceleration = 7f;
+        public int baseCapacity = 40;
+        public float baseDwellSeconds = 2.2f;
+        /// <summary>Passengers boarded or alighted per second.</summary>
+        public float processingRate = 18f;
+        public float maxDwellSeconds = 9f;
+        public float overseasSpeedMultiplier = 2.2f;
+        public int maxTrainsPerRoute = 6;
+    }
+
+    [Serializable]
+    public class StationConfig
+    {
+        public int baseWaitingCapacity = 140;
+        public int basePlatforms = 1;
+        public float populationGrowthPerDelivered = 2.5f;
+        public float maxPopulationMultiplier = 2.5f;
+    }
+
+    [Serializable]
+    public class EventScheduleConfig
+    {
+        public float firstEventDelay = 75f;
+        public float intervalMin = 70f;
+        public float intervalMax = 140f;
+        public int maxConcurrent = 2;
+        public int historyLength = 3;
+    }
+
+    [Serializable]
+    public class TimeConfig
+    {
+        /// <summary>Real seconds per in-game day.</summary>
+        public float dayLengthSeconds = 420f;
+        public float startHour = 7.5f;
+        /// <summary>Demand curve sampled over 24 hours (one entry per hour).</summary>
+        public List<float> hourlyDemand = new List<float>();
+    }
+
+    [Serializable]
+    public class ThemeDefinition
+    {
+        public string id;
+        public string name;
+        public string cityLabel;
+        public string color = "#FFFFFF";
+        public string icon;
+        public float weight = 10f;
+        public List<string> tags = new List<string>();
+        public float populationMin = 50000f;
+        public float populationMax = 150000f;
+        public float demand = 1f;
+        public float fareMultiplier = 1f;
+        public float vipChanceMultiplier = 1f;
+        public float upgradeCostMultiplier = 1f;
+        public float upgradeEffectMultiplier = 1f;
+        public float growthMultiplier = 1f;
+        /// <summary>Weights of passenger types generated at this city, keyed by passenger type id.</summary>
+        public Dictionary<string, float> passengerWeights = new Dictionary<string, float>();
+        /// <summary>How attractive this city is as a destination for each passenger type.</summary>
+        public Dictionary<string, float> attractiveness = new Dictionary<string, float>();
+        /// <summary>Site features this theme requires (e.g. "coastal"). Empty = anywhere.</summary>
+        public List<string> requiresFeatures = new List<string>();
+        /// <summary>Weight multipliers by site feature, e.g. { "river": 1.5 }.</summary>
+        public Dictionary<string, float> featurePreference = new Dictionary<string, float>();
+        public int minDiscoveryIndex;
+        /// <summary>0 = unlimited.</summary>
+        public int maxPerContinent;
+        public List<string> descriptions = new List<string>();
+        public List<string> bonuses = new List<string>();
+    }
+
+    [Serializable]
+    public class EventDefinition
+    {
+        public string id;
+        public string name;
+        public string description;
+        public string icon;
+        public string color = "#F2A541";
+        public bool negative;
+        public float weight = 10f;
+        public float durationMin = 40f;
+        public float durationMax = 70f;
+        public float cooldown = 240f;
+        public int minStations = 2;
+        /// <summary>"all", "station" (one random station) or "tag:xyz" (stations whose theme has the tag).</summary>
+        public string target = "all";
+        /// <summary>For target "station": optional theme tag that raises a station's chance of being chosen.</summary>
+        public string preferTag;
+        public List<EffectDefinition> effects = new List<EffectDefinition>();
+    }
+
+    [Serializable]
+    public class EffectDefinition
+    {
+        /// <summary>Stat id, see <see cref="Stats"/>.</summary>
+        public string stat;
+        public float value = 1f;
+        /// <summary>"mult" (multiplicative) or "add" (additive).</summary>
+        public string mode = "mult";
+        /// <summary>When true the effect applies network-wide even if the event targets one station.</summary>
+        public bool global;
+    }
+
+    public enum UpgradeScope { Station, Fleet, Network }
+
+    [Serializable]
+    public class UpgradeDefinition
+    {
+        public string id;
+        public string name;
+        public string description;
+        public string icon;
+        public string scope = "station";
+        public int maxLevel = 10;
+        public double baseCost = 1000;
+        public float costGrowth = 1.6f;
+        public List<UpgradeEffectDefinition> effects = new List<UpgradeEffectDefinition>();
+
+        [NonSerialized] public UpgradeScope ParsedScope;
+    }
+
+    [Serializable]
+    public class UpgradeEffectDefinition
+    {
+        public string stat;
+        public float perLevel;
+        public string mode = "mult";
+    }
+
+    /// <summary>Well known stat identifiers shared by themes, upgrades and events.</summary>
+    public static class Stats
+    {
+        public const string Demand = "demand";
+        public const string VipChance = "vipChance";
+        public const string VipFare = "vipFare";
+        public const string Fare = "fare";
+        public const string TrainSpeed = "trainSpeed";
+        public const string TrainAcceleration = "trainAcceleration";
+        public const string TrainCapacity = "trainCapacity";
+        public const string Processing = "processing";
+        public const string DwellTime = "dwellTime";
+        public const string WaitingCapacity = "waitingCapacity";
+        public const string Platforms = "platforms";
+        public const string TrainsPerRoute = "trainsPerRoute";
+        public const string LongRouteSpeed = "longRouteSpeed";
+        public const string Growth = "growth";
+        /// <summary>Prefix for passenger-type weight stats, e.g. "type:tourist".</summary>
+        public const string TypePrefix = "type:";
+    }
+}

@@ -1,0 +1,81 @@
+{
+  "world": {
+    "width": 6400,
+    "height": 4000,
+    "gridWidth": 320,
+    "continentCount": 5,
+    "seaLevel": 0.0,
+    "siteSpacing": 100,
+    "minCityDistance": 90,
+    "expansionRadiusMin": 120,
+    "expansionRadiusMax": 300,
+    "maxWaterCrossing": 60
+  },
+  "economy": {
+    "startingMoney": 6000,
+    "fareBase": 10,
+    "farePerKm": 0.13,
+    "fareDistanceExponent": 1.0,
+    "overseasFareMultiplier": 1.35,
+    "offlineEarningsFraction": 0.4,
+    "offlineMaxHours": 4
+  },
+  "exploration": {
+    "baseCost": 5000,
+    "initialGrowth": 3.0,
+    "minimumGrowth": 1.18,
+    "growthDecay": 4,
+    "continentStationRequirements": [8, 16, 26, 38],
+    "continentCostMultiplier": 5
+  },
+  "passengers": {
+    "baseSpawnPerSecond": 1.5,
+    "populationExponent": 0.5,
+    "connectivityBonusPerDoubling": 0.18,
+    "maxConnectivityMultiplier": 3,
+    "gravityDistanceExponent": 0.85,
+    "baseVipChance": 0.004,
+    "vipFareMin": 3,
+    "vipFareMax": 5,
+    "types": [
+      { "id": "standard", "name": "Passenger", "color": "#C9D3DA", "fareMultiplier": 1.0 },
+      { "id": "worker",   "name": "Worker",    "color": "#B9A58C", "fareMultiplier": 0.8 },
+      { "id": "business", "name": "Business",  "color": "#8FA9C9", "fareMultiplier": 1.6 },
+      { "id": "tourist",  "name": "Tourist",   "color": "#9CC2B4", "fareMultiplier": 1.25 },
+      { "id": "vip",      "name": "VIP",       "color": "#E8C982", "fareMultiplier": 1.0, "isVip": true }
+    ]
+  },
+  "trains": {
+    "baseSpeed": 16,
+    "acceleration": 7,
+    "baseCapacity": 40,
+    "baseDwellSeconds": 2.2,
+    "processingRate": 18,
+    "maxDwellSeconds": 9,
+    "overseasSpeedMultiplier": 2.2,
+    "maxTrainsPerRoute": 6
+  },
+  "stations": {
+    "baseWaitingCapacity": 140,
+    "basePlatforms": 1,
+    "populationGrowthPerDelivered": 2.5,
+    "maxPopulationMultiplier": 2.5
+  },
+  "events": {
+    "firstEventDelay": 75,
+    "intervalMin": 70,
+    "intervalMax": 140,
+    "maxConcurrent": 2,
+    "historyLength": 3
+  },
+  "time": {
+    "dayLengthSeconds": 420,
+    "startHour": 7.5,
+    "hourlyDemand": [0.45, 0.4, 0.38, 0.4, 0.5, 0.75, 1.1, 1.45, 1.5, 1.2, 1.0, 1.0, 1.05, 1.0, 1.0, 1.05, 1.25, 1.5, 1.45, 1.15, 0.95, 0.8, 0.65, 0.52]
+  },
+  "continentNames": [
+    "Aldermere", "Vesperra", "Kaltheon", "Ostmarch", "Seraphine", "Duskhaven", "Marrowind", "Ilvaren",
+    "Thornreach", "Caerwyn", "Novaris", "Esterfall", "Greywater", "Halcyra", "Umbrevale", "Lysandor",
+    "Nethermoor", "Solace", "Wyrmrest", "Avalune", "Brumeholt", "Corvane", "Elderwake", "Pallmora"
+  ]
+}

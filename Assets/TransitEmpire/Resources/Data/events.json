@@ -1,0 +1,72 @@
+[
+  {
+    "id": "rush_hour", "name": "Rush Hour", "icon": "clock", "color": "#D9B26F",
+    "description": "Commuters flood every platform. Passenger demand is up across the whole network.",
+    "weight": 12, "durationMin": 40, "durationMax": 65, "cooldown": 200, "minStations": 2,
+    "target": "all",
+    "effects": [ { "stat": "demand", "value": 1.6 } ]
+  },
+  {
+    "id": "festival", "name": "Festival", "icon": "festival", "color": "#B48AB8",
+    "description": "Lanterns, music and crowds. One city is celebrating, and everyone wants a ticket there.",
+    "weight": 10, "durationMin": 50, "durationMax": 80, "cooldown": 240, "minStations": 2,
+    "target": "station", "preferTag": "culture",
+    "effects": [ { "stat": "demand", "value": 3.0 }, { "stat": "type:tourist", "value": 2.0, "global": true } ]
+  },
+  {
+    "id": "vip_visit", "name": "VIP Visit", "icon": "vip", "color": "#E8C982",
+    "description": "Dignitaries are touring the region. VIP passengers appear far more often.",
+    "weight": 7, "durationMin": 35, "durationMax": 55, "cooldown": 300, "minStations": 3,
+    "target": "all",
+    "effects": [ { "stat": "vipChance", "value": 6.0 } ]
+  },
+  {
+    "id": "tourism_season", "name": "Tourism Season", "icon": "sun", "color": "#7FB3B8",
+    "description": "The season has turned. Coastal and cultural cities fill with sightseers.",
+    "weight": 9, "durationMin": 70, "durationMax": 100, "cooldown": 320, "minStations": 2,
+    "target": "tag:tourism",
+    "effects": [ { "stat": "demand", "value": 1.8 }, { "stat": "type:tourist", "value": 2.5, "global": true } ]
+  },
+  {
+    "id": "economic_boom", "name": "Economic Boom", "icon": "chart", "color": "#C9AE72",
+    "description": "Confidence is high and wallets are open. Ticket revenue is boosted.",
+    "weight": 7, "durationMin": 45, "durationMax": 70, "cooldown": 300, "minStations": 3,
+    "target": "all",
+    "effects": [ { "stat": "fare", "value": 1.3 } ]
+  },
+  {
+    "id": "maintenance", "name": "Maintenance Problems", "icon": "wrench", "color": "#B86A62", "negative": true,
+    "description": "Worn points and failing signals. Trains are running slower until the crews finish.",
+    "weight": 7, "durationMin": 30, "durationMax": 50, "cooldown": 260, "minStations": 3,
+    "target": "all",
+    "effects": [ { "stat": "trainSpeed", "value": 0.75 } ]
+  },
+  {
+    "id": "business_convention", "name": "Business Convention", "icon": "briefcase", "color": "#8FA9C9",
+    "description": "A grand convention opens. Business travellers converge on the host city.",
+    "weight": 8, "durationMin": 45, "durationMax": 70, "cooldown": 260, "minStations": 3,
+    "target": "station", "preferTag": "business",
+    "effects": [ { "stat": "demand", "value": 2.2 }, { "stat": "type:business", "value": 3.0, "global": true } ]
+  },
+  {
+    "id": "harvest_fair", "name": "Harvest Fair", "icon": "wheat", "color": "#A3B07E",
+    "description": "Wagons of grain and fiddles in the square. Rural towns are bustling.",
+    "weight": 6, "durationMin": 50, "durationMax": 80, "cooldown": 300, "minStations": 3,
+    "target": "tag:rural",
+    "effects": [ { "stat": "demand", "value": 2.0 } ]
+  },
+  {
+    "id": "fog", "name": "Fog Over the Lines", "icon": "fog", "color": "#8D9AA3", "negative": true,
+    "description": "A thick, silent fog has settled. Drivers slow down, and fewer people venture out.",
+    "weight": 6, "durationMin": 30, "durationMax": 45, "cooldown": 280, "minStations": 4,
+    "target": "all",
+    "effects": [ { "stat": "trainSpeed", "value": 0.85 }, { "stat": "demand", "value": 0.85 } ]
+  },
+  {
+    "id": "grand_exhibition", "name": "Grand Exhibition", "icon": "spark", "color": "#9AA6D6",
+    "description": "Inventors unveil their marvels. Curious crowds and investors flock to one city.",
+    "weight": 5, "durationMin": 50, "durationMax": 75, "cooldown": 340, "minStations": 5,
+    "target": "station", "preferTag": "tech",
+    "effects": [ { "stat": "demand", "value": 2.4 }, { "stat": "vipChance", "value": 3.0 } ]
+  }
+]
