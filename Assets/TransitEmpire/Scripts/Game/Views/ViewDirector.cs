@@ -184,7 +184,6 @@ namespace TransitEmpire.Game
             ExploreBlocker blocker = sim.CanExplore();
             if (blocker != ExploreBlocker.None) return;
             if (!sim.TryExplore(out DiscoveryResult result)) return;
-            sim.TutorialDone = true;
             PlayDiscovery(result);
         }
 

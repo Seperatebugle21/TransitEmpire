@@ -27,6 +27,7 @@ namespace TransitEmpire.Game
         public FloatingText Floating { get; private set; }
         public ToastStack Toasts { get; private set; }
         public LoadingScreen Loading { get; private set; }
+        public TutorialController Tutorial { get; private set; }
 
         private readonly List<IModal> _modals = new List<IModal>();
 
@@ -54,6 +55,10 @@ namespace TransitEmpire.Game
             Toasts.Initialize(OverlaySafe);
             Hud = gameObject.AddComponent<Hud>();
             Hud.Build(HudRoot);
+            // Above panels and dialogs (20), below the loading screen (30).
+            RectTransform tutorialRoot = CreateCanvas("Tutorial Canvas", 25, true);
+            Tutorial = gameObject.AddComponent<TutorialController>();
+            Tutorial.Initialize(tutorialRoot);
         }
 
         private void CreateEventSystem()
@@ -97,6 +102,11 @@ namespace TransitEmpire.Game
         // ------------------------------------------------------------------ modals
 
         public bool HasModal => _modals.Count > 0;
+
+        /// <summary>True while a centred dialog (discovery, offline, confirm) is open.</summary>
+        public bool HasPopup => _modals.Exists(m => m is ModalCard);
+
+        public bool IsOpen(IModal modal) => _modals.Contains(modal);
 
         public void PushModal(IModal modal)
         {

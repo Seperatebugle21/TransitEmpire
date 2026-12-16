@@ -23,7 +23,6 @@ namespace TransitEmpire.Game
         private UiButton _explore, _expedition, _viewToggle;
         private TextMeshProUGUI _exploreCost, _expeditionText;
         private Image _exploreProgress;
-        private RectTransform _tutorial;
 
         private RectTransform _card;
         private TextMeshProUGUI _cardTitle, _cardSubtitle, _cardStats;
@@ -36,6 +35,17 @@ namespace TransitEmpire.Game
         private float _slowTick;
         private float _fpsTime;
         private int _fpsFrames;
+
+        // Targets the tutorial points at.
+        public RectTransform TreasuryRect { get; private set; }
+        public RectTransform ExploreRect => (RectTransform)_explore.transform;
+        public RectTransform ExpeditionRect => (RectTransform)_expedition.transform;
+        public RectTransform CompanyRect { get; private set; }
+        public RectTransform SettingsRect { get; private set; }
+        public RectTransform ViewToggleRect => (RectTransform)_viewToggle.transform;
+        public RectTransform ManageRect => (RectTransform)_cardPrimary.transform;
+        public RectTransform CardRect => _card;
+        public RectTransform ClockRect { get; private set; }
 
         public StationPanel StationPanel { get; private set; }
         public NetworkPanel NetworkPanel { get; private set; }
@@ -63,6 +73,7 @@ namespace TransitEmpire.Game
             Image panel = UiFactory.Panel("Treasury", _root);
             RectTransform rt = (RectTransform)panel.transform.parent;
             rt.Place(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(28f, -24f), new Vector2(430f, 130f));
+            TreasuryRect = rt;
             Image coin = UiFactory.Icon("Coin", rt, "coin", 56f, UiTheme.Accent);
             coin.rectTransform.Place(new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(24f, 8f), new Vector2(56f, 56f));
             _money = UiFactory.Text("Money", rt, "", 54f, FontWeight.Bold, UiTheme.Text);
@@ -76,6 +87,7 @@ namespace TransitEmpire.Game
             Image panel = UiFactory.Panel("Clock", _root);
             RectTransform rt = (RectTransform)panel.transform.parent;
             rt.Place(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(300f, 76f));
+            ClockRect = rt;
             _clockIcon = UiFactory.Icon("Sun", rt, "sun", 36f, UiTheme.Accent);
             _clockIcon.rectTransform.Place(new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(22f, 0f), new Vector2(36f, 36f));
             _clock = UiFactory.Text("Time", rt, "", 28f, FontWeight.SemiBold, UiTheme.Text, TextAlignmentOptions.Center);
@@ -100,6 +112,8 @@ namespace TransitEmpire.Game
             ((RectTransform)settings.transform).Place(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-28f, -24f), new Vector2(96f, 96f));
             UiButton company = UiFactory.Button("Company", _root, null, "wrench", ButtonStyle.Icon, () => NetworkPanel.Open());
             ((RectTransform)company.transform).Place(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-140f, -24f), new Vector2(96f, 96f));
+            CompanyRect = (RectTransform)company.transform;
+            SettingsRect = (RectTransform)settings.transform;
             _viewToggle = UiFactory.Button("View", _root, null, "map", ButtonStyle.Icon, () => Game.Views.ToggleView());
             ((RectTransform)_viewToggle.transform).Place(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-252f, -24f), new Vector2(96f, 96f));
         }
@@ -128,16 +142,6 @@ namespace TransitEmpire.Game
             _expedition.Label.alignment = TextAlignmentOptions.Left;
             _expeditionText = _expedition.Label;
 
-            _tutorial = UiFactory.Rect("Tutorial", _root);
-            _tutorial.Place(new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-520f, 60f), new Vector2(430f, 96f));
-            Image bubble = UiFactory.Panel("Bubble", _tutorial, UiTheme.PanelRaised, true, false);
-            ((RectTransform)bubble.transform.parent).Stretch();
-            TextMeshProUGUI tip = UiFactory.Text("Text", _tutorial, "Your railway has one lonely station.\nExplore to found a second city.", 22f, FontWeight.Medium, UiTheme.Text);
-            tip.textWrappingMode = TextWrappingModes.Normal;
-            tip.rectTransform.Stretch(22f, 40f, 10f, 10f);
-            Image arrow = UiFactory.Icon("Arrow", _tutorial, "back", 34f, UiTheme.Accent);
-            arrow.rectTransform.Place(new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-18f, 0f), new Vector2(34f, 34f));
-            arrow.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 180f);
         }
 
         private void BuildCard()
@@ -224,11 +228,6 @@ namespace TransitEmpire.Game
             }
             else if (_fps.text.Length > 0) _fps.text = "";
 
-            if (_tutorial.gameObject.activeSelf)
-            {
-                float bob = Mathf.Sin(Time.unscaledTime * 3f) * 8f;
-                _tutorial.anchoredPosition = new Vector2(-520f + bob, 60f);
-            }
         }
 
         private void SlowUpdate(GameSimulation sim, ViewDirector views)
@@ -261,7 +260,6 @@ namespace TransitEmpire.Game
 
             _viewToggle.gameObject.SetActive(views.MapUnlocked);
             if (_viewToggle.IconImage != null) _viewToggle.IconImage.sprite = Game.Sprites.Icon(views.Mode == ViewMode.Map ? "station" : "map");
-            _tutorial.gameObject.SetActive(!sim.TutorialDone && sim.Network.Stations.Count <= 1 && !Game.Ui.HasModal);
 
             UpdateEvents(sim);
             UpdateCard(sim, views);

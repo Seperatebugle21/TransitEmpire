@@ -34,6 +34,8 @@ namespace TransitEmpire.Simulation
         public float nextEventIn;
         public SavedStats stats = new SavedStats();
         public bool tutorialDone;
+        /// <summary>Guided tutorial progress (0 = not started). Added without a version bump: older saves read 0.</summary>
+        public int tutorialStep;
     }
 
     [Serializable]

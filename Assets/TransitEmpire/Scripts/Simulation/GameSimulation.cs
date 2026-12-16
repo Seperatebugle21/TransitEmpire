@@ -37,6 +37,7 @@ namespace TransitEmpire.Simulation
         public float PlayTime { get; private set; }
         public double BestIncomePerSecond { get; private set; }
         public bool TutorialDone { get; set; }
+        public int TutorialStep { get; set; }
         public DateTime CreatedUtc { get; private set; }
 
         private readonly Rng _rng;
@@ -85,6 +86,7 @@ namespace TransitEmpire.Simulation
                 TotalEarned = save.totalEarned,
                 PlayTime = save.playTime,
                 TutorialDone = save.tutorialDone,
+                TutorialStep = save.tutorialStep,
                 BestIncomePerSecond = save.stats?.bestIncomePerSecond ?? 0,
             };
             sim.CreatedUtc = ParseDate(save.createdUtc, nowUtc);
@@ -150,6 +152,7 @@ namespace TransitEmpire.Simulation
                 eventCooldowns = Events.SaveCooldowns(),
                 nextEventIn = Events.TimeToNextEvent,
                 tutorialDone = TutorialDone,
+                tutorialStep = TutorialStep,
                 stats = new SavedStats
                 {
                     passengersDelivered = Trains.Delivered,

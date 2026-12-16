@@ -117,9 +117,15 @@ namespace TransitEmpire.EditorTools
             else log.Add("Input: already set to Both");
         }
 
+        private const string TmpFolder = "Assets/TextMesh Pro";
+
         private static void ImportTmpEssentials(List<string> log)
         {
-            if (Shader.Find("TextMeshPro/Mobile/Distance Field") != null) { log.Add("TextMeshPro essentials: present"); return; }
+            if (AssetDatabase.IsValidFolder(TmpFolder + "/Shaders") && AssetDatabase.FindAssets("t:Shader", new[] { TmpFolder }).Length > 0)
+            {
+                log.Add("TextMeshPro essentials: present");
+                return;
+            }
             var info = UnityEditor.PackageManager.PackageInfo.FindForAssetPath("Packages/com.unity.ugui");
             string[] candidates =
             {
@@ -129,9 +135,11 @@ namespace TransitEmpire.EditorTools
             foreach (string path in candidates)
             {
                 if (string.IsNullOrEmpty(path) || !File.Exists(path)) continue;
-                AssetDatabase.ImportPackage(path, false);
-                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-                log.Add("TextMeshPro essentials: imported");
+                string projectRoot = Path.GetDirectoryName(Application.dataPath);
+                int files = UnityPackageExtractor.Extract(path, projectRoot);
+                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
+                int shaders = AssetDatabase.FindAssets("t:Shader", new[] { TmpFolder }).Length;
+                log.Add($"TextMeshPro essentials: extracted {files} files, {shaders} shaders");
                 return;
             }
             log.Add("TextMeshPro essentials: NOT FOUND - use Window > TextMeshPro > Import TMP Essential Resources");
@@ -211,9 +219,21 @@ namespace TransitEmpire.EditorTools
             SerializedProperty list = so.FindProperty("m_AlwaysIncludedShaders");
             if (list == null) return;
             int added = 0;
+            var shaders = new List<Shader>();
             foreach (string name in names)
             {
-                Shader shader = Shader.Find(name);
+                Shader found = Shader.Find(name);
+                if (found != null) shaders.Add(found);
+            }
+            // Freshly imported shaders are not always visible to Shader.Find yet; load them by path.
+            if (AssetDatabase.IsValidFolder(TmpFolder))
+                foreach (string guid in AssetDatabase.FindAssets("t:Shader", new[] { TmpFolder }))
+                {
+                    var s = AssetDatabase.LoadAssetAtPath<Shader>(AssetDatabase.GUIDToAssetPath(guid));
+                    if (s != null && (s.name == "TextMeshPro/Mobile/Distance Field" || s.name == "TextMeshPro/Distance Field" || s.name == "TextMeshPro/Sprite") && !shaders.Contains(s)) shaders.Add(s);
+                }
+            foreach (Shader shader in shaders)
+            {
                 if (shader == null) continue;
                 bool present = false;
                 for (int i = 0; i < list.arraySize; i++)

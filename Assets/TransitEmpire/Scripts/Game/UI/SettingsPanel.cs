@@ -46,6 +46,14 @@ namespace TransitEmpire.Game
                 InfoRow("Time played", NumberFormat.Duration(sim.PlayTime));
             }
 
+            Section("Help");
+            UiButton tutorial = UiFactory.Button("Tutorial", Content, "Replay tutorial", "info", ButtonStyle.Secondary, () =>
+            {
+                Close();
+                Game.Ui.Tutorial?.Restart();
+            });
+            Height(tutorial, 84f);
+
             Section("World");
             UiButton newWorld = UiFactory.Button("New World", Content, "Start a new world", "globe", ButtonStyle.Secondary, () =>
                 ConfirmDialog.Show("Start a new world?", "Your current network and all progress will be lost. This cannot be undone.",
