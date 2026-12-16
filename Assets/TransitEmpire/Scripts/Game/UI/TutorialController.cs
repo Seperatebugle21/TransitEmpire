@@ -111,8 +111,20 @@ namespace TransitEmpire.Game
             });
             _steps.Add(new Step
             {
+                Title = "Research",
+                Body = "Your engineers research new trains, freight, shops and hotels. Points come in by themselves; pick what to study next here.",
+                Target = () => Hud.ResearchRect,
+            });
+            _steps.Add(new Step
+            {
+                Title = "Goals",
+                Body = "Contracts pay a bonus for short jobs, achievements reward milestones, and later you can found a new railway for a lasting legacy.",
+                Target = () => Hud.GoalsRect,
+            });
+            _steps.Add(new Step
+            {
                 Title = "Keep the lanterns lit",
-                Body = "Explore further and your network grows. With enough stations, expeditions reach other continents by ferry. Good luck!",
+                Body = "Explore further, grow your cities and build your own lines between them. With enough stations, expeditions reach other continents by ferry. Good luck!",
                 Target = () => Hud.ExpeditionRect.gameObject.activeInHierarchy ? Hud.ExpeditionRect : Hud.ExploreRect,
                 NextLabel = "Finish",
             });

@@ -18,6 +18,7 @@ namespace TransitEmpire.Simulation
         public StationConfig stations = new StationConfig();
         public EventScheduleConfig events = new EventScheduleConfig();
         public TimeConfig time = new TimeConfig();
+        public ProgressionConfig progression = new ProgressionConfig();
         public List<string> continentNames = new List<string>();
     }
 
@@ -215,6 +216,8 @@ namespace TransitEmpire.Simulation
         public int maxLevel = 10;
         public double baseCost = 1000;
         public float costGrowth = 1.6f;
+        /// <summary>Research node that must be completed before this upgrade can be bought (optional).</summary>
+        public string requires;
         public List<UpgradeEffectDefinition> effects = new List<UpgradeEffectDefinition>();
 
         [NonSerialized] public UpgradeScope ParsedScope;
@@ -245,7 +248,152 @@ namespace TransitEmpire.Simulation
         public const string TrainsPerRoute = "trainsPerRoute";
         public const string LongRouteSpeed = "longRouteSpeed";
         public const string Growth = "growth";
+        public const string Research = "research";
+        public const string Freight = "freight";
+        public const string ShopIncome = "shopIncome";
+        public const string HotelIncome = "hotelIncome";
+        public const string LineCost = "lineCost";
+        public const string ContractReward = "contractReward";
         /// <summary>Prefix for passenger-type weight stats, e.g. "type:tourist".</summary>
         public const string TypePrefix = "type:";
+    }
+
+    // ------------------------------------------------------------------ progression
+
+    [Serializable]
+    public class ProgressionConfig
+    {
+        public CityLevelConfig cityLevels = new CityLevelConfig();
+        public ResearchConfig research = new ResearchConfig();
+        public ContractConfig contracts = new ContractConfig();
+        public FreightConfig freight = new FreightConfig();
+        public CommerceConfig commerce = new CommerceConfig();
+        public LineConfig lines = new LineConfig();
+        public LegacyConfig legacy = new LegacyConfig();
+    }
+
+    [Serializable]
+    public class CityLevelConfig
+    {
+        public int maxLevel = 10;
+        /// <summary>Travellers handled (arrivals + departures) to reach level 2.</summary>
+        public float firstLevelXp = 150f;
+        public float xpGrowth = 2.1f;
+        public float demandPerLevel = 0.08f;
+        public float waitingPerLevel = 0.1f;
+        public float farePerLevel = 0.025f;
+    }
+
+    [Serializable]
+    public class ResearchConfig
+    {
+        /// <summary>Research points per second from the network: base + perStation * stations^exponent.</summary>
+        public float basePerSecond = 0.25f;
+        public float perStation = 0.12f;
+        public float stationExponent = 0.8f;
+        /// <summary>Research points per thousand passengers delivered.</summary>
+        public float perThousandDelivered = 6f;
+    }
+
+    [Serializable]
+    public class ContractConfig
+    {
+        public int active = 3;
+        public float swapCooldown = 90f;
+        /// <summary>Reward = next city cost × this × the contract's difficulty.</summary>
+        public float rewardFactor = 0.25f;
+        public float researchReward = 30f;
+    }
+
+    [Serializable]
+    public class FreightConfig
+    {
+        /// <summary>Euro per tonne-kilometre-ish unit; scales freight revenue per arrival.</summary>
+        public float ratePerKm = 0.6f;
+        public float baseTonnes = 18f;
+        /// <summary>Supply and demand of goods by theme id (0..2).</summary>
+        public Dictionary<string, float> produces = new Dictionary<string, float>();
+        public Dictionary<string, float> consumes = new Dictionary<string, float>();
+    }
+
+    [Serializable]
+    public class CommerceConfig
+    {
+        /// <summary>Shop takings per traveller handled, per shop level.</summary>
+        public float shopPerTraveller = 1.0f;
+        /// <summary>Hotel income per second per level for a 100k city (scaled by sqrt(population)).</summary>
+        public float hotelPerSecond = 4.0f;
+    }
+
+    [Serializable]
+    public class LineConfig
+    {
+        public double baseCost = 4000;
+        public float costPerKm = 55f;
+        public float costExponent = 1.15f;
+        public float maxLengthKm = 900f;
+        public int candidates = 5;
+    }
+
+    [Serializable]
+    public class LegacyConfig
+    {
+        /// <summary>Total earnings needed before a new railway can be founded.</summary>
+        public double unlockEarnings = 2000000;
+        /// <summary>Legacy points = floor(sqrt(totalEarned / divisor)).</summary>
+        public double divisor = 250000;
+        public float farePerPoint = 0.04f;
+        public float researchPerPoint = 0.05f;
+        public float startingMoneyPerPoint = 0.1f;
+    }
+
+    [Serializable]
+    public class ResearchDefinition
+    {
+        public string id;
+        public string name;
+        public string description;
+        public string icon = "spark";
+        /// <summary>Column in the tree (era), used for ordering.</summary>
+        public int tier;
+        public float cost = 100f;
+        public List<string> requires = new List<string>();
+        public List<EffectDefinition> effects = new List<EffectDefinition>();
+        /// <summary>When set, researching this node renames the fleet (train model).</summary>
+        public string trainModel;
+        /// <summary>Unlocks freight on every line.</summary>
+        public bool unlocksFreight;
+    }
+
+    [Serializable]
+    public class AchievementDefinition
+    {
+        public string id;
+        public string name;
+        public string description;
+        public string icon = "crown";
+        /// <summary>Metric id, see <see cref="Metrics"/>.</summary>
+        public string metric;
+        public double target;
+        public double reward;
+    }
+
+    /// <summary>Measurable quantities that achievements and contracts track.</summary>
+    public static class Metrics
+    {
+        public const string Stations = "stations";
+        public const string Lines = "lines";
+        public const string Delivered = "delivered";
+        public const string VipDelivered = "vipDelivered";
+        public const string TotalEarned = "totalEarned";
+        public const string IncomePerMinute = "incomePerMinute";
+        public const string Continents = "continents";
+        public const string MaxCityLevel = "maxCityLevel";
+        public const string Research = "research";
+        public const string Contracts = "contracts";
+        public const string LinesBuilt = "linesBuilt";
+        public const string Freight = "freight";
+        public const string Upgrades = "upgrades";
+        public const string Legacy = "legacy";
     }
 }

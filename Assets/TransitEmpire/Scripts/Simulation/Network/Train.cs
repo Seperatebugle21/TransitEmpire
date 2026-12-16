@@ -33,6 +33,9 @@ namespace TransitEmpire.Simulation
     {
         public int TrainId;
         public int StationId;
+        public int RouteId;
+        /// <summary>Goods revenue for the leg just completed (0 until freight is researched).</summary>
+        public double FreightRevenue;
         public int Delivered;
         public int Transferred;
         public int Boarded;

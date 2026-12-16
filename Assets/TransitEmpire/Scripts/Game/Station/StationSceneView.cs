@@ -595,10 +595,11 @@ namespace TransitEmpire.Game
             int slot = Mathf.Min(actor.Slot, _figures.Count - 1);
             for (int i = 0; i < boarders; i++) RemoveFigure(slot, doorX + (float)(_random.NextDouble() - 0.5) * actor.Root.sizeDelta.x * 0.6f);
 
-            if (arrival.Revenue > 0)
+            double total = arrival.Revenue + arrival.FreightRevenue;
+            if (total > 0)
             {
                 Vector2 local = new Vector2(doorX - StageWidth * 0.5f + _pan, PlatformY(slot) - StageHeight * 0.5f + 160f * _stageScale);
-                Game.Ui?.Floating.SpawnCanvas(_root, local, "+" + NumberFormat.Money(arrival.Revenue),
+                Game.Ui?.Floating.SpawnCanvas(_root, local, "+" + NumberFormat.Money(total),
                     arrival.VipDelivered > 0 ? UiTheme.Accent : UiTheme.Moonlight, arrival.VipDelivered > 0);
                 Game.Audio?.Play(arrival.VipDelivered > 0 ? "vip" : "coin", 0.6f);
             }

@@ -39,6 +39,11 @@ namespace TransitEmpire.Game
             sim.TrainArrived += OnTrainArrived;
             sim.Events.Started += OnEventStarted;
             sim.UpgradePurchased += OnUpgradePurchased;
+            sim.CityLevelUp += OnCityLevelUp;
+            sim.ContractCompleted += OnContractCompleted;
+            sim.AchievementUnlocked += OnAchievement;
+            sim.ResearchCompleted += OnResearchCompleted;
+            sim.LineBuilt += OnLineBuilt;
 
             if (MapUnlocked)
             {
@@ -225,7 +230,8 @@ namespace TransitEmpire.Game
 
         private void OnTrainArrived(TrainArrival arrival)
         {
-            if (arrival.Revenue <= 0 || Mode != ViewMode.Map || Transitioning) return;
+            double total = arrival.Revenue + arrival.FreightRevenue;
+            if (total <= 0 || Mode != ViewMode.Map || Transitioning) return;
             if (Game.Camera.ZoomT > 0.55f) return;
             float now = Time.unscaledTime;
             if (_lastFloat.TryGetValue(arrival.StationId, out float last) && now - last < 0.8f) return;
@@ -233,7 +239,43 @@ namespace TransitEmpire.Game
             Vector3 p = Game.Map.StationPosition(arrival.StationId);
             if (!Game.Camera.VisibleRect().Contains(p)) return;
             bool vip = arrival.VipDelivered > 0;
-            Game.Ui.Floating.SpawnWorld(p, "+" + NumberFormat.MoneyShort(arrival.Revenue), vip ? UiTheme.Accent : UiTheme.Moonlight, vip);
+            Game.Ui.Floating.SpawnWorld(p, "+" + NumberFormat.MoneyShort(total), vip ? UiTheme.Accent : UiTheme.Moonlight, vip);
+        }
+
+        private void OnCityLevelUp(Station s, int level)
+        {
+            Game.Ui.Toasts.Show("upgrade", $"{s.Name} reached level {level}", "More travellers, a bigger concourse and better fares.", UiTheme.Accent);
+            Game.Audio?.Play("vip", 0.7f);
+        }
+
+        private void OnContractCompleted(Contract c)
+        {
+            Game.Ui.Toasts.Show(ContractSystem.Icon(c), "Contract complete",
+                $"{ContractSystem.Describe(Game.Sim, c)}  ·  +{NumberFormat.MoneyShort(c.Reward)}", UiTheme.Positive);
+            Game.Audio?.Play("purchase", 0.8f);
+        }
+
+        private void OnAchievement(AchievementDefinition a)
+        {
+            string reward = a.reward > 0 ? $"  ·  +{NumberFormat.MoneyShort(a.reward)}" : "";
+            Game.Ui.Toasts.Show(a.icon, "Achievement: " + a.name, a.description + reward, UiTheme.Accent, 5.5f);
+            Game.Audio?.Play("discover", 0.6f);
+        }
+
+        private void OnResearchCompleted(ResearchDefinition r)
+        {
+            string body = !string.IsNullOrEmpty(r.trainModel) ? $"Your fleet is now the {r.trainModel}." : ResearchPanel.Effects(r);
+            Game.Ui.Toasts.Show(r.icon, "Research complete: " + r.name, body, UiTheme.Moonlight, 5f);
+            Game.Audio?.Play("event", 0.6f);
+        }
+
+        private void OnLineBuilt(Route route)
+        {
+            GameSimulation sim = Game.Sim;
+            string a = sim.Network.Stations[route.A].Name, b = sim.Network.Stations[route.B].Name;
+            Game.Ui.Toasts.Show("signal", "New line opened", $"{a} – {b}  ·  {NumberFormat.Distance(route.Length)}", UiTheme.Accent);
+            Game.Audio?.Play("horn", 0.7f);
+            Game.StationScene?.Reload();
         }
 
         private void OnEventStarted(ActiveEvent e)

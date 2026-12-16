@@ -16,12 +16,17 @@ namespace TransitEmpire.Simulation
         public IReadOnlyList<EventDefinition> Events => _events;
         public IReadOnlyList<UpgradeDefinition> Upgrades => _upgrades;
         public IReadOnlyList<string> CityNames => _cityNames;
+        public IReadOnlyList<ResearchDefinition> Research => _research;
+        public IReadOnlyList<AchievementDefinition> Achievements => _achievements;
         public IReadOnlyList<PassengerTypeDefinition> PassengerTypes => Balance.passengers.types;
 
         private List<ThemeDefinition> _themes;
         private List<EventDefinition> _events;
         private List<UpgradeDefinition> _upgrades;
         private List<string> _cityNames;
+        private List<ResearchDefinition> _research;
+        private List<AchievementDefinition> _achievements;
+        private readonly Dictionary<string, int> _researchIndex = new Dictionary<string, int>();
         private readonly Dictionary<string, int> _themeIndex = new Dictionary<string, int>();
         private readonly Dictionary<string, int> _upgradeIndex = new Dictionary<string, int>();
         private readonly Dictionary<string, int> _eventIndex = new Dictionary<string, int>();
@@ -29,7 +34,8 @@ namespace TransitEmpire.Simulation
 
         public int VipTypeIndex { get; private set; } = -1;
 
-        public static GameData FromText(string balanceJson, string themesJson, string eventsJson, string upgradesJson, string cityNamesText)
+        public static GameData FromText(string balanceJson, string themesJson, string eventsJson, string upgradesJson, string cityNamesText,
+            string researchJson = null, string achievementsJson = null)
         {
             var settings = new JsonSerializerSettings
             {
@@ -43,6 +49,10 @@ namespace TransitEmpire.Simulation
                 _events = JsonConvert.DeserializeObject<List<EventDefinition>>(eventsJson, settings) ?? new List<EventDefinition>(),
                 _upgrades = JsonConvert.DeserializeObject<List<UpgradeDefinition>>(upgradesJson, settings) ?? new List<UpgradeDefinition>(),
                 _cityNames = ParseNames(cityNamesText),
+                _research = string.IsNullOrEmpty(researchJson) ? new List<ResearchDefinition>()
+                    : JsonConvert.DeserializeObject<List<ResearchDefinition>>(researchJson, settings) ?? new List<ResearchDefinition>(),
+                _achievements = string.IsNullOrEmpty(achievementsJson) ? new List<AchievementDefinition>()
+                    : JsonConvert.DeserializeObject<List<AchievementDefinition>>(achievementsJson, settings) ?? new List<AchievementDefinition>(),
             };
             data.BuildIndices();
             return data;
@@ -76,6 +86,7 @@ namespace TransitEmpire.Simulation
                 _upgradeIndex[u.id] = i;
                 u.ParsedScope = u.scope == "fleet" ? UpgradeScope.Fleet : (u.scope == "network" ? UpgradeScope.Network : UpgradeScope.Station);
             }
+            for (int i = 0; i < _research.Count; i++) _researchIndex[_research[i].id] = i;
             for (int i = 0; i < PassengerTypes.Count; i++)
             {
                 _typeIndex[PassengerTypes[i].id] = i;
@@ -86,6 +97,8 @@ namespace TransitEmpire.Simulation
         public int ThemeIndex(string id) => id != null && _themeIndex.TryGetValue(id, out int i) ? i : -1;
         public int UpgradeIndex(string id) => id != null && _upgradeIndex.TryGetValue(id, out int i) ? i : -1;
         public int EventIndex(string id) => id != null && _eventIndex.TryGetValue(id, out int i) ? i : -1;
+        public int ResearchIndex(string id) => id != null && _researchIndex.TryGetValue(id, out int i) ? i : -1;
+        public ResearchDefinition ResearchNode(string id) { int i = ResearchIndex(id); return i >= 0 ? _research[i] : null; }
         public int PassengerTypeIndex(string id) => id != null && _typeIndex.TryGetValue(id, out int i) ? i : -1;
 
         public ThemeDefinition Theme(string id) { int i = ThemeIndex(id); return i >= 0 ? _themes[i] : null; }

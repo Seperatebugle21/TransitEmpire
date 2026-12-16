@@ -178,12 +178,16 @@ namespace TransitEmpire.Verify
             double start = sim.Money;
             double arrivals = 0;
             int delivered = 0;
-            sim.TrainArrived += a => { arrivals += a.Revenue; delivered += a.Delivered; };
+            sim.TrainArrived += a => { arrivals += a.Revenue + a.FreightRevenue; delivered += a.Delivered; };
+            // Rewards from milestones and contracts are not fares: count them separately.
+            double rewards = 0;
+            sim.AchievementUnlocked += ach => rewards += ach.reward;
+            sim.ContractCompleted += c => rewards += c.Reward;
             sim.FastForward(5f);
-            Assert.Equal(start, sim.Money, "No money before any train completes a journey");
+            Assert.Equal(start + rewards, sim.Money, "No fares before any train completes a journey");
             sim.FastForward(240f);
             Assert.True(delivered > 50, $"Passengers should be delivered (got {delivered})");
-            Assert.True(Math.Abs((sim.Money - start) - arrivals) < 0.01, "All income comes from completed journeys");
+            Assert.True(Math.Abs((sim.Money - start) - arrivals - rewards) < 0.01, "All income comes from completed journeys (plus rewards)");
             double perPassenger = arrivals / delivered;
             float km = sim.Network.Routes[0].Length;
             Console.WriteLine($"        route {km:0} km, {delivered} delivered, avg fare €{perPassenger:0.0}, income €{sim.Income.PerSecond:0.0}/s");

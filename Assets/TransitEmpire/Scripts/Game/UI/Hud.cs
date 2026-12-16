@@ -50,6 +50,13 @@ namespace TransitEmpire.Game
         public StationPanel StationPanel { get; private set; }
         public NetworkPanel NetworkPanel { get; private set; }
         public SettingsPanel SettingsPanel { get; private set; }
+        public ResearchPanel ResearchPanel { get; private set; }
+        public GoalsPanel GoalsPanel { get; private set; }
+        public RectTransform ResearchRect { get; private set; }
+        public RectTransform GoalsRect { get; private set; }
+        private Image _researchFill;
+        private Image _goalsDot;
+        private int _seenGoals = -1;
 
         public void Build(RectTransform root)
         {
@@ -62,6 +69,8 @@ namespace TransitEmpire.Game
             StationPanel = StationPanel.Create(transform);
             NetworkPanel = NetworkPanel.Create(transform);
             SettingsPanel = SettingsPanel.Create(transform);
+            ResearchPanel = ResearchPanel.Create(transform);
+            GoalsPanel = GoalsPanel.Create(transform);
             _shownMoney = Game.Sim.Money;
             SetVisible(false, true);
         }
@@ -116,6 +125,20 @@ namespace TransitEmpire.Game
             SettingsRect = (RectTransform)settings.transform;
             _viewToggle = UiFactory.Button("View", _root, null, "map", ButtonStyle.Icon, () => Game.Views.ToggleView());
             ((RectTransform)_viewToggle.transform).Place(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-252f, -24f), new Vector2(96f, 96f));
+
+            UiButton research = UiFactory.Button("Research", _root, null, "spark", ButtonStyle.Icon, () => ResearchPanel.Open());
+            ResearchRect = (RectTransform)research.transform;
+            ResearchRect.Place(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-364f, -24f), new Vector2(96f, 96f));
+            _researchFill = UiFactory.ProgressBar("Progress", ResearchRect, UiTheme.Accent, out Image researchTrack);
+            ((RectTransform)_researchFill.transform.parent).Place(new Vector2(0.5f, 0f), new Vector2(0.5f, 1f), new Vector2(0f, -6f), new Vector2(64f, 6f));
+            researchTrack.color = new Color(1f, 1f, 1f, 0.1f);
+
+            UiButton goals = UiFactory.Button("Goals", _root, null, "flag", ButtonStyle.Icon, () => GoalsPanel.Open());
+            GoalsRect = (RectTransform)goals.transform;
+            GoalsRect.Place(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-476f, -24f), new Vector2(96f, 96f));
+            _goalsDot = UiFactory.Image("Dot", GoalsRect, Game.Sprites.Circle, UiTheme.Accent);
+            _goalsDot.rectTransform.Place(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-4f, -4f), new Vector2(22f, 22f));
+            _goalsDot.gameObject.SetActive(false);
         }
 
         private void BuildExplore()
@@ -263,6 +286,13 @@ namespace TransitEmpire.Game
 
             UpdateEvents(sim);
             UpdateCard(sim, views);
+
+            // Research progress under its button; a dot on Goals when something new happened.
+            int cur = sim.Research.Current;
+            _researchFill.fillAmount = cur >= 0 ? sim.Research.Progress(cur) / sim.Data.Research[cur].cost : 0f;
+            int goals = sim.Contracts.CompletedCount + sim.Achievements.UnlockedCount;
+            if (_seenGoals < 0 || GoalsPanel.IsOpen) _seenGoals = goals;
+            _goalsDot.gameObject.SetActive(goals > _seenGoals);
         }
 
         private void UpdateEvents(GameSimulation sim)

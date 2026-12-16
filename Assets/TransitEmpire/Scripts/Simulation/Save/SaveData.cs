@@ -36,6 +36,38 @@ namespace TransitEmpire.Simulation
         public bool tutorialDone;
         /// <summary>Guided tutorial progress (0 = not started). Added without a version bump: older saves read 0.</summary>
         public int tutorialStep;
+
+        // ---- progression (added in the expansion; absent in older saves, which read defaults)
+        public SavedResearch research = new SavedResearch();
+        public List<SavedContract> contracts = new List<SavedContract>();
+        public int contractsCompleted;
+        public float contractSwapCooldown;
+        public List<string> achievements = new List<string>();
+        public int linesBuilt;
+        public double freightEarned;
+        public int upgradesBought;
+        public int legacyPoints;
+    }
+
+    [Serializable]
+    public class SavedResearch
+    {
+        public double points;
+        public string current;
+        public List<string> done = new List<string>();
+        public Dictionary<string, float> progress = new Dictionary<string, float>();
+    }
+
+    [Serializable]
+    public class SavedContract
+    {
+        public string kind;
+        public int station = -1;
+        public double target;
+        public double progress;
+        public double reward;
+        public float research;
+        public float difficulty = 1f;
     }
 
     [Serializable]
@@ -91,5 +123,8 @@ namespace TransitEmpire.Simulation
         public bool batterySaver;
         public bool showFps;
         public bool reduceMotion;
+        /// <summary>Permanent bonus from founding new railways; survives starting a new world.</summary>
+        public int legacyPoints;
+        public int railwaysFounded;
     }
 }

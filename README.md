@@ -20,7 +20,7 @@ on their own, passengers pay when they arrive, and the map slowly comes out of t
 
 | Area | State |
 | --- | --- |
-| Simulation (world generation, cities, passengers, trains, economy, events, upgrades, saves) | Implemented, engine-free, covered by 18 headless tests |
+| Simulation (world generation, cities, passengers, trains, economy, events, upgrades, research, contracts, achievements, freight, lines, legacy, saves) | Implemented, engine-free, covered by 29 headless tests |
 | Procedural art and audio (terrain, fog, sprites, dioramas, icons, SFX, generative music) | Implemented, rendered and inspected headlessly (see `Docs/Previews`) |
 | Unity layer (map, station view, UI, input, audio playback, boot) | Implemented; compiles in Unity 6000.0.40f1 and builds for iOS in CI without errors or warnings. It has **not yet been played in the Editor or on a device**. Expect some layout and tuning work after the first run. |
 | Editor setup and build menu | Runs in CI (batch mode) before every iOS build. Not yet tried interactively. |
@@ -36,6 +36,14 @@ on their own, passengers pay when they arrive, and the map slowly comes out of t
 - **Weighted random events**, plus station, fleet and network upgrades.
 - **Two views**. The station view (a layered parallax diorama with arriving trains and travellers) is the only view at first. The world map unfolds once you have a second city. The transitions dive into and rise out of the map.
 - **Mobile first**: touch gestures through the Input System (legacy fallback included), safe-area aware UI, TextMeshPro, battery-saver mode, autosave and save-on-background with offline earnings, and versioned saves with migration.
+- **City levels**: every city grows from level 1 to 10 as travellers pass through, gaining demand, concourse room and fares.
+- **Research**: a 21-node tree across five eras (Diesel → Electric → Silver Arrow → Moonline Maglev). It unlocks freight, station shops and hotels, block signalling, cheaper lines, faster research and more (`Resources/Data/research.json`).
+- **Contracts**: three short-term jobs at a time (bring travellers to a city, carry VIPs, earn a sum, grow a city, haul freight...) with money and research rewards. They can be swapped after a cooldown.
+- **Achievements**: 30 milestones with rewards (`Resources/Data/achievements.json`).
+- **Freight**: once researched, every arrival also earns goods revenue. Industry and farms supply, capitals and markets consume.
+- **Station shops and hotels**: passive income from travellers and tourists.
+- **Build your own lines**: connect any two cities on the same continent (up to 900 km) from the station panel.
+- **Legacy (prestige)**: after €2M total earnings, found a new railway in a fresh world. Legacy points permanently raise fares, research speed and starting money.
 - **Guided tutorial**: a 10-step coach (explore, map, station, upgrades) that waits for you to do each step. It can be skipped and replayed from Settings → Help.
 - **Light and weather**: gas lamps flicker and pour light onto the platforms, locomotives switch on headlamps at dusk, the sea glints under the moon, sun shafts slant through the haze by day and stars twinkle at night. Deterministic weather fronts drift across the world (rain, snow, dawn fog, the odd lightning flash in a night storm). Trains rock on the rail joints, steam billows when they pull out, travellers wander along the platforms, ferries bob with a wake, cloud shadows sweep the land, and small flocks of birds cross the map.
 - **Audio is synthesised on the device**: 12 sound effects plus endless generative music and ambience.

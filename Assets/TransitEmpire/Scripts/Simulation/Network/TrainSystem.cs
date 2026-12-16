@@ -163,7 +163,7 @@ namespace TransitEmpire.Simulation
             train.State = TrainState.Dwelling;
             Journeys++;
 
-            var arrival = new TrainArrival { TrainId = train.Id, StationId = station.Id };
+            var arrival = new TrainArrival { TrainId = train.Id, StationId = station.Id, RouteId = train.RouteId };
 
             // Unload: completed journeys pay, everyone else transfers (if the concourse has room).
             int transferLimit = _passengers.WaitingCapacity(station) * 2;

@@ -1,0 +1,378 @@
+[
+  {
+    "id": "diesel_traction",
+    "name": "Diesel Traction",
+    "tier": 0,
+    "cost": 120,
+    "icon": "speed",
+    "trainModel": "Diesel Mk I",
+    "description": "Diesel engines replace coal. Trains run faster and start more briskly.",
+    "effects": [
+      {
+        "stat": "trainSpeed",
+        "value": 1.12
+      },
+      {
+        "stat": "trainAcceleration",
+        "value": 1.1
+      }
+    ],
+    "requires": []
+  },
+  {
+    "id": "timetables",
+    "name": "Printed Timetables",
+    "tier": 0,
+    "cost": 90,
+    "icon": "schedule",
+    "description": "Every platform gets a timetable. Travellers trust the railway, so more of them come.",
+    "effects": [
+      {
+        "stat": "demand",
+        "value": 1.08
+      }
+    ],
+    "requires": []
+  },
+  {
+    "id": "ticket_offices",
+    "name": "Ticket Offices",
+    "tier": 0,
+    "cost": 150,
+    "icon": "coin",
+    "description": "Proper ticket offices with clerks. Fares rise a little everywhere.",
+    "effects": [
+      {
+        "stat": "fare",
+        "value": 1.06
+      }
+    ],
+    "requires": []
+  },
+  {
+    "id": "bogie_carriages",
+    "name": "Bogie Carriages",
+    "tier": 1,
+    "cost": 320,
+    "icon": "carriage",
+    "requires": [
+      "diesel_traction"
+    ],
+    "description": "Longer carriages on swivelling bogies carry more people.",
+    "effects": [
+      {
+        "stat": "trainCapacity",
+        "value": 10,
+        "mode": "add"
+      }
+    ]
+  },
+  {
+    "id": "block_signals",
+    "name": "Block Signalling",
+    "tier": 1,
+    "cost": 420,
+    "icon": "signal",
+    "requires": [
+      "timetables"
+    ],
+    "description": "Signals split every line into blocks, so one more train can run on each line safely.",
+    "effects": [
+      {
+        "stat": "trainsPerRoute",
+        "value": 1,
+        "mode": "add"
+      }
+    ]
+  },
+  {
+    "id": "goods_yards",
+    "name": "Goods Yards",
+    "tier": 1,
+    "cost": 380,
+    "icon": "carriage",
+    "requires": [
+      "diesel_traction"
+    ],
+    "unlocksFreight": true,
+    "description": "Sidings and cranes at every station. Trains now haul freight between cities: industry and farms send goods to markets and capitals.",
+    "effects": []
+  },
+  {
+    "id": "station_retail",
+    "name": "Station Retail",
+    "tier": 1,
+    "cost": 300,
+    "icon": "briefcase",
+    "requires": [
+      "ticket_offices"
+    ],
+    "description": "Unlocks Station Shops: kiosks and bakeries that earn from every traveller passing through.",
+    "effects": []
+  },
+  {
+    "id": "electrification",
+    "name": "Electrification",
+    "tier": 2,
+    "cost": 1100,
+    "icon": "spark",
+    "requires": [
+      "bogie_carriages"
+    ],
+    "trainModel": "Electric Class E",
+    "description": "Overhead wires and electric locomotives. Quiet, fast and strong.",
+    "effects": [
+      {
+        "stat": "trainSpeed",
+        "value": 1.18
+      },
+      {
+        "stat": "trainAcceleration",
+        "value": 1.25
+      }
+    ]
+  },
+  {
+    "id": "grand_hotels",
+    "name": "Grand Hotels",
+    "tier": 2,
+    "cost": 900,
+    "icon": "hall",
+    "requires": [
+      "station_retail"
+    ],
+    "description": "Unlocks Station Hotels: rooms above the concourse that earn around the clock, most in tourist cities.",
+    "effects": []
+  },
+  {
+    "id": "tourism_board",
+    "name": "Tourism Board",
+    "tier": 2,
+    "cost": 800,
+    "icon": "flag",
+    "requires": [
+      "timetables"
+    ],
+    "description": "Posters of far-off cities in every station. More tourists, who pay more.",
+    "effects": [
+      {
+        "stat": "type:tourist",
+        "value": 1.35
+      }
+    ]
+  },
+  {
+    "id": "business_class",
+    "name": "Business Class",
+    "tier": 2,
+    "cost": 950,
+    "icon": "briefcase",
+    "requires": [
+      "ticket_offices"
+    ],
+    "description": "Quiet first-class carriages. More business travellers, higher fares.",
+    "effects": [
+      {
+        "stat": "type:business",
+        "value": 1.3
+      },
+      {
+        "stat": "fare",
+        "value": 1.05
+      }
+    ]
+  },
+  {
+    "id": "freight_logistics",
+    "name": "Freight Logistics",
+    "tier": 2,
+    "cost": 1000,
+    "icon": "chart",
+    "requires": [
+      "goods_yards"
+    ],
+    "description": "Telegraph orders and sorting yards. Freight pays more on every line.",
+    "effects": [
+      {
+        "stat": "freight",
+        "value": 1.3
+      }
+    ]
+  },
+  {
+    "id": "surveyors",
+    "name": "Railway Surveyors",
+    "tier": 2,
+    "cost": 700,
+    "icon": "map",
+    "requires": [
+      "block_signals"
+    ],
+    "description": "Better surveys make new lines cheaper to build.",
+    "effects": [
+      {
+        "stat": "lineCost",
+        "value": 0.75
+      }
+    ]
+  },
+  {
+    "id": "high_speed",
+    "name": "High-Speed Rail",
+    "tier": 3,
+    "cost": 3200,
+    "icon": "speed",
+    "requires": [
+      "electrification"
+    ],
+    "trainModel": "Silver Arrow",
+    "description": "Streamlined trains on rebuilt track. Long lines feel short.",
+    "effects": [
+      {
+        "stat": "trainSpeed",
+        "value": 1.25
+      },
+      {
+        "stat": "longRouteSpeed",
+        "value": 1.15
+      }
+    ]
+  },
+  {
+    "id": "double_decker",
+    "name": "Double-Deck Coaches",
+    "tier": 3,
+    "cost": 2600,
+    "icon": "seat",
+    "requires": [
+      "electrification"
+    ],
+    "description": "Two floors of seats in every coach.",
+    "effects": [
+      {
+        "stat": "trainCapacity",
+        "value": 24,
+        "mode": "add"
+      }
+    ]
+  },
+  {
+    "id": "automatic_doors",
+    "name": "Automatic Doors",
+    "tier": 3,
+    "cost": 2200,
+    "icon": "gate",
+    "requires": [
+      "block_signals"
+    ],
+    "description": "Wide doors that open by themselves. Boarding is much quicker.",
+    "effects": [
+      {
+        "stat": "processing",
+        "value": 1.35
+      }
+    ]
+  },
+  {
+    "id": "investor_relations",
+    "name": "Investor Relations",
+    "tier": 3,
+    "cost": 2800,
+    "icon": "crown",
+    "requires": [
+      "business_class"
+    ],
+    "description": "Shareholders back the railway's contracts. Contract rewards are higher.",
+    "effects": [
+      {
+        "stat": "contractReward",
+        "value": 1.4
+      }
+    ]
+  },
+  {
+    "id": "research_institute",
+    "name": "Railway Institute",
+    "tier": 3,
+    "cost": 2400,
+    "icon": "info",
+    "requires": [
+      "surveyors"
+    ],
+    "description": "A college for railway engineers. Research is faster.",
+    "effects": [
+      {
+        "stat": "research",
+        "value": 1.3
+      }
+    ]
+  },
+  {
+    "id": "maglev",
+    "name": "Maglev",
+    "tier": 4,
+    "cost": 9000,
+    "icon": "spark",
+    "requires": [
+      "high_speed",
+      "double_decker"
+    ],
+    "trainModel": "Moonline Maglev",
+    "description": "Trains that float on magnets, silent in the night. The pinnacle of the railway.",
+    "effects": [
+      {
+        "stat": "trainSpeed",
+        "value": 1.35
+      },
+      {
+        "stat": "trainCapacity",
+        "value": 20,
+        "mode": "add"
+      }
+    ]
+  },
+  {
+    "id": "smart_cities",
+    "name": "Smart Cities",
+    "tier": 4,
+    "cost": 7000,
+    "icon": "technology",
+    "requires": [
+      "research_institute",
+      "grand_hotels"
+    ],
+    "description": "Cities plan around their stations. Every city produces more travellers and grows faster.",
+    "effects": [
+      {
+        "stat": "demand",
+        "value": 1.15
+      },
+      {
+        "stat": "growth",
+        "value": 1.3
+      }
+    ]
+  },
+  {
+    "id": "night_trains",
+    "name": "Night Trains",
+    "tier": 4,
+    "cost": 6000,
+    "icon": "sun",
+    "requires": [
+      "double_decker",
+      "tourism_board"
+    ],
+    "description": "Sleeper services on long lines. Long trips pay more.",
+    "effects": [
+      {
+        "stat": "fare",
+        "value": 1.1
+      },
+      {
+        "stat": "vipChance",
+        "value": 1.3
+      }
+    ]
+  }
+]

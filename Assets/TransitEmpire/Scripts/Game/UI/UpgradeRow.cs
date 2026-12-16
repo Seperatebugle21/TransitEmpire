@@ -15,6 +15,7 @@ namespace TransitEmpire.Game
         private UiButton _buy;
         private Image[] _pips;
         private int _shownLevel = -1;
+        private bool _shownLocked;
 
         public static UpgradeRow Create(Transform parent, UpgradeDefinition def, int stationId)
         {
@@ -88,6 +89,26 @@ namespace TransitEmpire.Game
             GameSimulation sim = Game.Sim;
             if (sim == null) return;
             Station station = TargetStation;
+            bool locked = !sim.UpgradeUnlocked(_def);
+            if (locked)
+            {
+                if (!_shownLocked)
+                {
+                    _shownLocked = true;
+                    _shownLevel = -1;
+                    string need = sim.Data.ResearchNode(_def.requires)?.name ?? _def.requires;
+                    _effect.text = "Research " + need + " to unlock";
+                    _effect.color = UiTheme.TextMuted;
+                    _level.text = "LOCKED";
+                    _buy.gameObject.SetActive(false);
+                }
+                return;
+            }
+            if (_shownLocked)
+            {
+                _shownLocked = false;
+                _effect.color = UiTheme.Positive;
+            }
             int level = sim.Upgrades.GetLevel(_def, station);
             bool maxed = sim.Upgrades.IsMaxed(_def, station);
             double cost = maxed ? 0 : sim.Upgrades.GetCost(_def, station);
@@ -138,6 +159,12 @@ namespace TransitEmpire.Game
                 case Stats.TrainsPerRoute: return "train per line";
                 case Stats.LongRouteSpeed: return "long-line speed";
                 case Stats.Growth: return "growth";
+                case Stats.Research: return "research";
+                case Stats.Freight: return "freight income";
+                case Stats.ShopIncome: return "shop level";
+                case Stats.HotelIncome: return "hotel level";
+                case Stats.LineCost: return "line cost";
+                case Stats.ContractReward: return "contract rewards";
                 default: return stat.StartsWith(Stats.TypePrefix) ? stat.Substring(Stats.TypePrefix.Length) + " travellers" : stat;
             }
         }

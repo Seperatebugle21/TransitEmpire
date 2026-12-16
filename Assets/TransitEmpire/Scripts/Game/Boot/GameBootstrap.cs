@@ -117,7 +117,7 @@ namespace TransitEmpire.Game
                 if (sim == null)
                 {
                     int seed = (int)(DateTime.UtcNow.Ticks & 0x7FFFFFFF);
-                    sim = GameSimulation.NewGame(data, seed, DateTime.UtcNow, Environment.TickCount);
+                    sim = GameSimulation.NewGame(data, seed, DateTime.UtcNow, Environment.TickCount, Game.Settings.legacyPoints);
                 }
             }
             catch (Exception e)
@@ -157,6 +157,7 @@ namespace TransitEmpire.Game
                 scene.Initialize(sim, _sprites, ui.SceneRoot);
                 ui.CreateGameUi();
                 ui.Hud.SettingsPanel.NewWorldRequested += NewWorld;
+                ui.Hud.GoalsPanel.FoundRailwayRequested += FoundRailway;
 
                 ViewDirector views = gameObject.AddComponent<ViewDirector>();
                 Game.Views = views;
@@ -192,7 +193,22 @@ namespace TransitEmpire.Game
                 if (asset == null) throw new InvalidOperationException($"Missing Resources/Data/{name}");
                 return asset.text;
             }
-            return GameData.FromText(Text("balance"), Text("themes"), Text("events"), Text("upgrades"), Text("city_names"));
+            return GameData.FromText(Text("balance"), Text("themes"), Text("events"), Text("upgrades"), Text("city_names"),
+                Text("research"), Text("achievements"));
+        }
+
+        /// <summary>Prestige: bank the legacy points, then start a new world that inherits them.</summary>
+        public void FoundRailway()
+        {
+            GameSimulation sim = Game.Sim;
+            if (sim == null) return;
+            int gain = sim.PendingLegacyPoints;
+            if (gain <= 0) return;
+            SettingsData settings = Game.Settings;
+            settings.legacyPoints = Math.Max(settings.legacyPoints, sim.Legacy.Points) + gain;
+            settings.railwaysFounded++;
+            SaveSystem.SaveSettings(settings);
+            NewWorld();
         }
 
         /// <summary>Discards the current world and boots a fresh one.</summary>

@@ -29,6 +29,7 @@ namespace TransitEmpire.Verify
             var tests = new List<(string, Action)>();
             SimulationTests.Register(tests);
             ArtTests.Register(tests);
+            ProgressionTests.Register(tests);
             int failed = 0;
             foreach ((string name, Action test) in tests)
             {

@@ -1,0 +1,272 @@
+[
+  {
+    "id": "first_line",
+    "name": "Two Cities",
+    "description": "Connect your first two cities.",
+    "icon": "station",
+    "metric": "stations",
+    "target": 2,
+    "reward": 500
+  },
+  {
+    "id": "five_cities",
+    "name": "Five Lanterns",
+    "description": "Have 5 stations.",
+    "icon": "station",
+    "metric": "stations",
+    "target": 5,
+    "reward": 3000
+  },
+  {
+    "id": "ten_cities",
+    "name": "A Real Network",
+    "description": "Have 10 stations.",
+    "icon": "map",
+    "metric": "stations",
+    "target": 10,
+    "reward": 15000
+  },
+  {
+    "id": "twenty_five_cities",
+    "name": "Iron Web",
+    "description": "Have 25 stations.",
+    "icon": "map",
+    "metric": "stations",
+    "target": 25,
+    "reward": 120000
+  },
+  {
+    "id": "fifty_cities",
+    "name": "Empire of Rails",
+    "description": "Have 50 stations.",
+    "icon": "crown",
+    "metric": "stations",
+    "target": 50,
+    "reward": 900000
+  },
+  {
+    "id": "hundred_cities",
+    "name": "Lamps Across the World",
+    "description": "Have 100 stations.",
+    "icon": "crown",
+    "metric": "stations",
+    "target": 100,
+    "reward": 8000000
+  },
+  {
+    "id": "thousand_riders",
+    "name": "A Thousand Journeys",
+    "description": "Deliver 1,000 passengers.",
+    "icon": "people",
+    "metric": "delivered",
+    "target": 1000,
+    "reward": 1500
+  },
+  {
+    "id": "ten_thousand_riders",
+    "name": "Busy Platforms",
+    "description": "Deliver 10,000 passengers.",
+    "icon": "people",
+    "metric": "delivered",
+    "target": 10000,
+    "reward": 12000
+  },
+  {
+    "id": "hundred_thousand_riders",
+    "name": "Rush Hour Forever",
+    "description": "Deliver 100,000 passengers.",
+    "icon": "people",
+    "metric": "delivered",
+    "target": 100000,
+    "reward": 150000
+  },
+  {
+    "id": "million_riders",
+    "name": "A Million Stories",
+    "description": "Deliver 1,000,000 passengers.",
+    "icon": "people",
+    "metric": "delivered",
+    "target": 1000000,
+    "reward": 2500000
+  },
+  {
+    "id": "first_vip",
+    "name": "Distinguished Guest",
+    "description": "Deliver your first VIP.",
+    "icon": "vip",
+    "metric": "vipDelivered",
+    "target": 1,
+    "reward": 800
+  },
+  {
+    "id": "hundred_vips",
+    "name": "Velvet Service",
+    "description": "Deliver 100 VIPs.",
+    "icon": "vip",
+    "metric": "vipDelivered",
+    "target": 100,
+    "reward": 40000
+  },
+  {
+    "id": "hundred_k",
+    "name": "Six Figures",
+    "description": "Earn \u20ac100k in total.",
+    "icon": "coin",
+    "metric": "totalEarned",
+    "target": 100000,
+    "reward": 5000
+  },
+  {
+    "id": "one_million",
+    "name": "Millionaire",
+    "description": "Earn \u20ac1M in total.",
+    "icon": "coin",
+    "metric": "totalEarned",
+    "target": 1000000,
+    "reward": 40000
+  },
+  {
+    "id": "ten_million",
+    "name": "Tycoon",
+    "description": "Earn \u20ac10M in total.",
+    "icon": "coin",
+    "metric": "totalEarned",
+    "target": 10000000,
+    "reward": 400000
+  },
+  {
+    "id": "income_10k",
+    "name": "Steady Takings",
+    "description": "Reach \u20ac10k income per minute.",
+    "icon": "chart",
+    "metric": "incomePerMinute",
+    "target": 10000,
+    "reward": 8000
+  },
+  {
+    "id": "income_100k",
+    "name": "Gold on the Rails",
+    "description": "Reach \u20ac100k income per minute.",
+    "icon": "chart",
+    "metric": "incomePerMinute",
+    "target": 100000,
+    "reward": 80000
+  },
+  {
+    "id": "second_continent",
+    "name": "Across the Sea",
+    "description": "Open a second continent.",
+    "icon": "globe",
+    "metric": "continents",
+    "target": 2,
+    "reward": 20000
+  },
+  {
+    "id": "all_continents",
+    "name": "The Whole Atlas",
+    "description": "Open every continent.",
+    "icon": "globe",
+    "metric": "continents",
+    "target": 5,
+    "reward": 2000000
+  },
+  {
+    "id": "city_level_5",
+    "name": "Thriving City",
+    "description": "Grow a city to level 5.",
+    "icon": "upgrade",
+    "metric": "maxCityLevel",
+    "target": 5,
+    "reward": 10000
+  },
+  {
+    "id": "city_level_10",
+    "name": "Metropolis",
+    "description": "Grow a city to level 10.",
+    "icon": "crown",
+    "metric": "maxCityLevel",
+    "target": 10,
+    "reward": 500000
+  },
+  {
+    "id": "first_research",
+    "name": "Engineering Office",
+    "description": "Complete your first research.",
+    "icon": "spark",
+    "metric": "research",
+    "target": 1,
+    "reward": 1000
+  },
+  {
+    "id": "ten_research",
+    "name": "Age of Invention",
+    "description": "Complete 10 research projects.",
+    "icon": "spark",
+    "metric": "research",
+    "target": 10,
+    "reward": 80000
+  },
+  {
+    "id": "first_contract",
+    "name": "Signed and Sealed",
+    "description": "Complete a contract.",
+    "icon": "flag",
+    "metric": "contracts",
+    "target": 1,
+    "reward": 1000
+  },
+  {
+    "id": "twenty_contracts",
+    "name": "Reliable Partner",
+    "description": "Complete 20 contracts.",
+    "icon": "flag",
+    "metric": "contracts",
+    "target": 20,
+    "reward": 60000
+  },
+  {
+    "id": "first_own_line",
+    "name": "Shortcut",
+    "description": "Build your own line between two cities.",
+    "icon": "signal",
+    "metric": "linesBuilt",
+    "target": 1,
+    "reward": 2000
+  },
+  {
+    "id": "ten_own_lines",
+    "name": "Master Planner",
+    "description": "Build 10 lines of your own.",
+    "icon": "signal",
+    "metric": "linesBuilt",
+    "target": 10,
+    "reward": 90000
+  },
+  {
+    "id": "freight_100k",
+    "name": "Goods Train",
+    "description": "Earn \u20ac100k from freight.",
+    "icon": "carriage",
+    "metric": "freight",
+    "target": 100000,
+    "reward": 20000
+  },
+  {
+    "id": "fifty_upgrades",
+    "name": "Well Equipped",
+    "description": "Buy 50 upgrades.",
+    "icon": "wrench",
+    "metric": "upgrades",
+    "target": 50,
+    "reward": 30000
+  },
+  {
+    "id": "legacy",
+    "name": "A New Beginning",
+    "description": "Found a new railway.",
+    "icon": "crown",
+    "metric": "legacy",
+    "target": 1,
+    "reward": 0
+  }
+]

@@ -42,6 +42,18 @@ GameBootstrap (auto-boot, RuntimeInitializeOnLoadMethod)
 - Weather (`WeatherModel`) is sampled, not simulated: noise fronts drift east at about 38 km per game hour. Climate decides rain or snow, and fog pools at dawn in humid places. The map samples it at the camera centre and the station view at the station.
 - The simulation ticks in fixed 0.1 s substeps. A 251-station, 750-train network costs about 0.04–0.12 ms per frame on a desktop CPU.
 
+## Progression
+
+All progression lives in `Simulation/Progression` and is engine-free:
+
+- `CityLevels` derives a level from each station's saved traffic (no extra storage).
+- `ResearchSystem` reads `research.json`. Points come from network size and deliveries. One project runs at a time, and the office moves on to the cheapest available node when one finishes.
+- `ContractSystem` keeps three contracts, scaled to the network at the time they are posted.
+- `AchievementSystem` checks `achievements.json` metrics once a second.
+- `LegacyBonus` holds prestige points (kept in `SettingsData` so they survive a new world, and copied into the save).
+
+Permanent stat changes go through `Modifiers` via `IModifierSource` (research, city levels and legacy), next to upgrades and events. Rewards and grants do not count as income, so they never inflate the offline-earnings rate or fare contracts. Freight is computed per arrival from the leg's theme pair and distance. Shop and hotel income is paid once a second.
+
 ## Saves
 
 JSON (Newtonsoft) with a `version` field and a migration chain. Saves from a newer version are refused rather than corrupted. Only state is stored: stations, routes, upgrade levels, events, money, statistics and used names. Terrain and route geometry are regenerated from the seed, so a 10-station save is about 4 KB. Writes are atomic (temp file + replace) and keep a backup. Offline earnings are a capped fraction of the recent income rate.

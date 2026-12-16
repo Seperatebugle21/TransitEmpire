@@ -1,80 +1,282 @@
 [
   {
-    "id": "waiting_hall", "scope": "station", "name": "Waiting Hall", "icon": "hall",
+    "id": "waiting_hall",
+    "scope": "station",
+    "name": "Waiting Hall",
+    "icon": "hall",
     "description": "A larger concourse. More passengers can wait before they give up and leave.",
-    "maxLevel": 10, "baseCost": 600, "costGrowth": 1.65,
-    "effects": [ { "stat": "waitingCapacity", "perLevel": 0.4 } ]
+    "maxLevel": 10,
+    "baseCost": 600,
+    "costGrowth": 1.65,
+    "effects": [
+      {
+        "stat": "waitingCapacity",
+        "perLevel": 0.4
+      }
+    ]
   },
   {
-    "id": "city_marketing", "scope": "station", "name": "City Posters", "icon": "megaphone",
+    "id": "city_marketing",
+    "scope": "station",
+    "name": "City Posters",
+    "icon": "megaphone",
     "description": "Posters in every square. The city generates more travellers.",
-    "maxLevel": 15, "baseCost": 900, "costGrowth": 1.7,
-    "effects": [ { "stat": "demand", "perLevel": 0.15 } ]
+    "maxLevel": 15,
+    "baseCost": 900,
+    "costGrowth": 1.7,
+    "effects": [
+      {
+        "stat": "demand",
+        "perLevel": 0.15
+      }
+    ]
   },
   {
-    "id": "extra_platform", "scope": "station", "name": "Extra Platform", "icon": "platform",
+    "id": "extra_platform",
+    "scope": "station",
+    "name": "Extra Platform",
+    "icon": "platform",
     "description": "Another platform lets more trains stand at the station at once. Essential for busy hubs.",
-    "maxLevel": 3, "baseCost": 2500, "costGrowth": 3.2,
-    "effects": [ { "stat": "platforms", "perLevel": 1, "mode": "add" } ]
+    "maxLevel": 3,
+    "baseCost": 2500,
+    "costGrowth": 3.2,
+    "effects": [
+      {
+        "stat": "platforms",
+        "perLevel": 1,
+        "mode": "add"
+      }
+    ]
   },
   {
-    "id": "ticket_gates", "scope": "station", "name": "Ticket Gates", "icon": "gate",
+    "id": "ticket_gates",
+    "scope": "station",
+    "name": "Ticket Gates",
+    "icon": "gate",
     "description": "Faster boarding and alighting. Trains spend less time standing still.",
-    "maxLevel": 8, "baseCost": 700, "costGrowth": 1.6,
-    "effects": [ { "stat": "processing", "perLevel": 0.3 } ]
+    "maxLevel": 8,
+    "baseCost": 700,
+    "costGrowth": 1.6,
+    "effects": [
+      {
+        "stat": "processing",
+        "perLevel": 0.3
+      }
+    ]
   },
   {
-    "id": "vip_lounge", "scope": "station", "name": "VIP Lounge", "icon": "lounge",
+    "id": "vip_lounge",
+    "scope": "station",
+    "name": "VIP Lounge",
+    "icon": "lounge",
     "description": "Velvet chairs and quiet service. Attracts VIPs, who pay a little more.",
-    "maxLevel": 8, "baseCost": 3000, "costGrowth": 1.9,
-    "effects": [ { "stat": "vipChance", "perLevel": 0.5 }, { "stat": "vipFare", "perLevel": 0.1 } ]
+    "maxLevel": 8,
+    "baseCost": 3000,
+    "costGrowth": 1.9,
+    "effects": [
+      {
+        "stat": "vipChance",
+        "perLevel": 0.5
+      },
+      {
+        "stat": "vipFare",
+        "perLevel": 0.1
+      }
+    ]
   },
   {
-    "id": "traction_motors", "scope": "fleet", "name": "Traction Motors", "icon": "speed",
+    "id": "traction_motors",
+    "scope": "fleet",
+    "name": "Traction Motors",
+    "icon": "speed",
     "description": "Stronger motors for every train: higher top speed and quicker starts.",
-    "maxLevel": 15, "baseCost": 2000, "costGrowth": 1.75,
-    "effects": [ { "stat": "trainSpeed", "perLevel": 0.12 }, { "stat": "trainAcceleration", "perLevel": 0.1 } ]
+    "maxLevel": 15,
+    "baseCost": 2000,
+    "costGrowth": 1.75,
+    "effects": [
+      {
+        "stat": "trainSpeed",
+        "perLevel": 0.12
+      },
+      {
+        "stat": "trainAcceleration",
+        "perLevel": 0.1
+      }
+    ]
   },
   {
-    "id": "extra_carriages", "scope": "fleet", "name": "Extra Carriages", "icon": "carriage",
+    "id": "extra_carriages",
+    "scope": "fleet",
+    "name": "Extra Carriages",
+    "icon": "carriage",
     "description": "Adds seats to every train. Trains visibly grow longer.",
-    "maxLevel": 15, "baseCost": 1500, "costGrowth": 1.7,
-    "effects": [ { "stat": "trainCapacity", "perLevel": 12, "mode": "add" } ]
+    "maxLevel": 15,
+    "baseCost": 1500,
+    "costGrowth": 1.7,
+    "effects": [
+      {
+        "stat": "trainCapacity",
+        "perLevel": 12,
+        "mode": "add"
+      }
+    ]
   },
   {
-    "id": "smart_scheduling", "scope": "fleet", "name": "Smart Scheduling", "icon": "schedule",
+    "id": "smart_scheduling",
+    "scope": "fleet",
+    "name": "Smart Scheduling",
+    "icon": "schedule",
     "description": "Tighter timetables: shorter station stops and smoother acceleration.",
-    "maxLevel": 8, "baseCost": 2500, "costGrowth": 1.8,
-    "effects": [ { "stat": "dwellTime", "perLevel": -0.08 }, { "stat": "trainAcceleration", "perLevel": 0.12 } ]
+    "maxLevel": 8,
+    "baseCost": 2500,
+    "costGrowth": 1.8,
+    "effects": [
+      {
+        "stat": "dwellTime",
+        "perLevel": -0.08
+      },
+      {
+        "stat": "trainAcceleration",
+        "perLevel": 0.12
+      }
+    ]
   },
   {
-    "id": "comfort_class", "scope": "fleet", "name": "Comfort Class", "icon": "seat",
+    "id": "comfort_class",
+    "scope": "fleet",
+    "name": "Comfort Class",
+    "icon": "seat",
     "description": "Upholstered seats and a dining car. Passengers pay more for the journey.",
-    "maxLevel": 15, "baseCost": 4000, "costGrowth": 1.85,
-    "effects": [ { "stat": "fare", "perLevel": 0.08 } ]
+    "maxLevel": 15,
+    "baseCost": 4000,
+    "costGrowth": 1.85,
+    "effects": [
+      {
+        "stat": "fare",
+        "perLevel": 0.08
+      }
+    ]
   },
   {
-    "id": "additional_trains", "scope": "network", "name": "Additional Trains", "icon": "train",
+    "id": "additional_trains",
+    "scope": "network",
+    "name": "Additional Trains",
+    "icon": "train",
     "description": "Puts one more train on every route. A big step up in network capacity.",
-    "maxLevel": 5, "baseCost": 8000, "costGrowth": 3.5,
-    "effects": [ { "stat": "trainsPerRoute", "perLevel": 1, "mode": "add" } ]
+    "maxLevel": 5,
+    "baseCost": 8000,
+    "costGrowth": 3.5,
+    "effects": [
+      {
+        "stat": "trainsPerRoute",
+        "perLevel": 1,
+        "mode": "add"
+      }
+    ]
   },
   {
-    "id": "signalling", "scope": "network", "name": "Block Signalling", "icon": "signal",
+    "id": "signalling",
+    "scope": "network",
+    "name": "Block Signalling",
+    "icon": "signal",
     "description": "Modern signals let trains run faster on long-distance routes (over 300 km).",
-    "maxLevel": 8, "baseCost": 6000, "costGrowth": 2.0,
-    "effects": [ { "stat": "longRouteSpeed", "perLevel": 0.12 } ]
+    "maxLevel": 8,
+    "baseCost": 6000,
+    "costGrowth": 2.0,
+    "effects": [
+      {
+        "stat": "longRouteSpeed",
+        "perLevel": 0.12
+      }
+    ]
   },
   {
-    "id": "national_campaign", "scope": "network", "name": "National Campaign", "icon": "flag",
+    "id": "national_campaign",
+    "scope": "network",
+    "name": "National Campaign",
+    "icon": "flag",
     "description": "\"Travel by Rail.\" Passenger demand rises at every station.",
-    "maxLevel": 15, "baseCost": 5000, "costGrowth": 1.9,
-    "effects": [ { "stat": "demand", "perLevel": 0.1 } ]
+    "maxLevel": 15,
+    "baseCost": 5000,
+    "costGrowth": 1.9,
+    "effects": [
+      {
+        "stat": "demand",
+        "perLevel": 0.1
+      }
+    ]
   },
   {
-    "id": "premium_services", "scope": "network", "name": "Premium Services", "icon": "crown",
+    "id": "premium_services",
+    "scope": "network",
+    "name": "Premium Services",
+    "icon": "crown",
     "description": "First-class lounges across the network: higher fares and more VIPs.",
-    "maxLevel": 10, "baseCost": 12000, "costGrowth": 2.0,
-    "effects": [ { "stat": "fare", "perLevel": 0.06 }, { "stat": "vipChance", "perLevel": 0.25 } ]
+    "maxLevel": 10,
+    "baseCost": 12000,
+    "costGrowth": 2.0,
+    "effects": [
+      {
+        "stat": "fare",
+        "perLevel": 0.06
+      },
+      {
+        "stat": "vipChance",
+        "perLevel": 0.25
+      }
+    ]
+  },
+  {
+    "id": "station_shops",
+    "scope": "station",
+    "name": "Station Shops",
+    "icon": "briefcase",
+    "requires": "station_retail",
+    "description": "Kiosks, a bakery and a newsstand. They earn a little from every traveller who boards here.",
+    "maxLevel": 10,
+    "baseCost": 2500,
+    "costGrowth": 1.7,
+    "effects": [
+      {
+        "stat": "shopIncome",
+        "perLevel": 1,
+        "mode": "add"
+      }
+    ]
+  },
+  {
+    "id": "station_hotel",
+    "scope": "station",
+    "name": "Station Hotel",
+    "icon": "hall",
+    "requires": "grand_hotels",
+    "description": "Rooms above the concourse. Earns around the clock, most in big and touristic cities.",
+    "maxLevel": 10,
+    "baseCost": 9000,
+    "costGrowth": 1.8,
+    "effects": [
+      {
+        "stat": "hotelIncome",
+        "perLevel": 1,
+        "mode": "add"
+      }
+    ]
+  },
+  {
+    "id": "freight_wagons",
+    "scope": "fleet",
+    "name": "Freight Wagons",
+    "icon": "carriage",
+    "requires": "goods_yards",
+    "description": "More goods wagons behind every train. Freight pays more.",
+    "maxLevel": 12,
+    "baseCost": 6000,
+    "costGrowth": 1.75,
+    "effects": [
+      {
+        "stat": "freight",
+        "perLevel": 0.15
+      }
+    ]
   }
 ]

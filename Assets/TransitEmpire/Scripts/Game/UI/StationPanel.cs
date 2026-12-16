@@ -11,7 +11,9 @@ namespace TransitEmpire.Game
     {
         private int _stationId = -1;
         private readonly Dictionary<string, TextMeshProUGUI> _stats = new Dictionary<string, TextMeshProUGUI>();
-        private Image _waitingFill;
+        private Image _waitingFill, _levelFill;
+        private TextMeshProUGUI _commerceLine;
+        private readonly List<(UiButton button, double cost)> _lineButtons = new List<(UiButton, double)>();
         private TextMeshProUGUI _eventLine;
         private float _tick;
 
@@ -64,6 +66,23 @@ namespace TransitEmpire.Game
                 b.textWrappingMode = TextWrappingModes.Normal;
             }
 
+            // City level.
+            Section("City");
+            RectTransform levelRow = UiFactory.Rect("Level", Content);
+            Height(levelRow, 120f);
+            TextMeshProUGUI levelText = UiFactory.Text("Level", levelRow, "", 34f, FontWeight.SemiBold);
+            levelText.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(6f, 0f), new Vector2(300f, 44f));
+            _stats["level"] = levelText;
+            TextMeshProUGUI levelHint = UiFactory.Caption("Next", levelRow, "", 18f, UiTheme.TextMuted, TextAlignmentOptions.Right);
+            levelHint.rectTransform.Place(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-6f, -8f), new Vector2(330f, 30f));
+            _stats["levelHint"] = levelHint;
+            _levelFill = UiFactory.ProgressBar("Bar", levelRow, UiTheme.Accent, out _);
+            ((RectTransform)_levelFill.transform.parent).Place(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(6f, -58f), new Vector2(620f, 12f));
+            CityLevelConfig lc = sim.Data.Balance.progression.cityLevels;
+            TextMeshProUGUI levelBonus = UiFactory.Text("Bonus", levelRow,
+                $"Each level: +{lc.demandPerLevel * 100f:0}% travellers, +{lc.waitingPerLevel * 100f:0}% waiting room, +{lc.farePerLevel * 100f:0.#}% fares", 19f, FontWeight.Regular, UiTheme.TextMuted);
+            levelBonus.rectTransform.Place(new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(6f, 4f), new Vector2(620f, 30f));
+
             Section("Live");
             RectTransform grid = UiFactory.Rect("Stats", Content);
             Height(grid, 250f);
@@ -76,6 +95,8 @@ namespace TransitEmpire.Game
             StatTile(grid, "population", "Population", "people");
             StatTile(grid, "delivered", "Arrivals", "check");
             StatTile(grid, "lines", "Lines · platforms", "train");
+            _commerceLine = UiFactory.Text("Commerce", Content, "", 21f, FontWeight.Medium, UiTheme.TextSecondary);
+            Height(_commerceLine, 32f);
 
             Section("Concourse");
             RectTransform waiting = UiFactory.Rect("Waiting", Content);
@@ -88,11 +109,60 @@ namespace TransitEmpire.Game
             _eventLine = UiFactory.Text("Event", Content, "", 22f, FontWeight.Medium, UiTheme.Accent);
             Height(_eventLine, 34f);
 
+            BuildLines(sim, s);
+
             Section("Station upgrades");
             foreach (UpgradeDefinition def in sim.Data.Upgrades)
                 if (def.ParsedScope == UpgradeScope.Station) UpgradeRow.Create(Content, def, _stationId);
 
             Tick();
+        }
+
+        private void BuildLines(GameSimulation sim, Station s)
+        {
+            List<Station> candidates = sim.LineCandidates(s.Id);
+            Section("Build a new line");
+            if (candidates.Count == 0)
+            {
+                TextMeshProUGUI none = UiFactory.Text("None", Content,
+                    s.RouteIds.Count > 0 ? "Every city within reach is already connected to this station." : "No other city is within reach yet.",
+                    20f, FontWeight.Regular, UiTheme.TextMuted);
+                none.textWrappingMode = TextWrappingModes.Normal;
+                Height(none, 56f);
+                return;
+            }
+            TextMeshProUGUI hint = UiFactory.Text("Hint", Content, "Direct lines shorten journeys and spread the crowds. Each new line gets its own trains.", 20f, FontWeight.Regular, UiTheme.TextMuted);
+            hint.textWrappingMode = TextWrappingModes.Normal;
+            Height(hint, 56f);
+            _lineButtons.Clear();
+            foreach (Station target in candidates)
+            {
+                ThemeDefinition theme = sim.Data.Themes[target.ThemeIndex];
+                Image row = UiFactory.Image("Line to " + target.Name, Content, Game.Sprites.RoundedSmall, new Color(1f, 1f, 1f, 0.035f));
+                Height(row, 96f);
+                Image dot = UiFactory.Icon("Theme", row.rectTransform, theme.icon ?? theme.id, 36f, Conversions.Hex(theme.color));
+                dot.rectTransform.Place(new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(22f, 0f), new Vector2(36f, 36f));
+                TextMeshProUGUI name = UiFactory.Text("Name", row.rectTransform, target.Name, 26f, FontWeight.SemiBold);
+                name.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(76f, -12f), new Vector2(330f, 36f));
+                float km = Vec2.Distance(s.Position, target.Position);
+                TextMeshProUGUI info = UiFactory.Caption("Info", row.rectTransform, $"{NumberFormat.Distance(km)}  ·  LV {sim.CityLevels.Level(target)}  ·  {theme.name}", 18f, UiTheme.TextMuted);
+                info.rectTransform.Place(new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(76f, 12f), new Vector2(340f, 28f));
+                double cost = sim.LineCost(s, target);
+                int targetId = target.Id, fromId = s.Id;
+                UiButton build = UiFactory.Button("Build", row.rectTransform, NumberFormat.MoneyShort(cost), "signal", ButtonStyle.Primary, () =>
+                {
+                    if (Game.Sim.TryBuildLine(fromId, targetId))
+                    {
+                        float scroll = Scroll.verticalNormalizedPosition;
+                        Refresh();
+                        Scroll.verticalNormalizedPosition = scroll;
+                    }
+                });
+                ((RectTransform)build.transform).Place(new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-14f, 0f), new Vector2(210f, 66f));
+                build.Label.fontSize = 24f;
+                build.Sound = "purchase";
+                _lineButtons.Add((build, cost));
+            }
         }
 
         private void StatTile(Transform parent, string key, string caption, string icon)
@@ -123,6 +193,19 @@ namespace TransitEmpire.Game
             float fill = cap > 0 ? Mathf.Clamp01((float)s.Waiting / cap) : 0f;
             _waitingFill.fillAmount = Mathf.Lerp(_waitingFill.fillAmount, fill, 0.5f);
             _waitingFill.color = fill > 0.85f ? UiTheme.Negative : UiTheme.Moonlight;
+            int level = sim.CityLevels.Level(s);
+            Set("level", $"Level {level}");
+            float lp = sim.CityLevels.Progress(s);
+            _levelFill.fillAmount = lp;
+            Set("levelHint", level >= sim.CityLevels.MaxLevel ? "MAXIMUM LEVEL"
+                : $"{NumberFormat.Count(CityLevels.Experience(s))} / {NumberFormat.Count(sim.CityLevels.Threshold(level + 1))} TRAVELLERS");
+            double shops = sim.ShopIncome(s) * 60, hotel = sim.HotelIncome(s) * 60;
+            string commerce = "";
+            if (shops > 0) commerce += $"Shops {NumberFormat.MoneyShort(shops)}/min";
+            if (hotel > 0) commerce += (commerce.Length > 0 ? "   ·   " : "") + $"Hotel {NumberFormat.MoneyShort(hotel)}/min";
+            if (sim.Research.FreightUnlocked && s.RouteIds.Count > 0) commerce += (commerce.Length > 0 ? "   ·   " : "") + "Freight on every line";
+            if (_commerceLine.text != commerce) _commerceLine.text = commerce;
+            foreach ((UiButton button, double cost) in _lineButtons) if (button != null) button.Interactable = sim.CanAfford(cost);
             ActiveEvent e = sim.Events.EventAtStation(s);
             _eventLine.text = e != null ? $"{e.Definition.name}  ·  {NumberFormat.Duration(e.Remaining)} left" : "";
         }
