@@ -1,1 +1,138 @@
-# TransitEmpire
+# Transit Empire
+
+A quiet, melancholic railway tycoon for iPhone (and Windows), made in Unity 6 with URP 2D.
+You start with one lonely station at the edge of an unknown continent. Each "Explore New City"
+reveals a hidden city, which joins your network by a line to its nearest station. Trains run
+on their own, passengers pay when they arrive, and the map slowly comes out of the mist.
+
+![World map](Docs/Previews/map_view_mock.png)
+![Station dioramas](Docs/Previews/station_dioramas.png)
+
+## Snelstart (Nederlands)
+
+1. Installeer **Unity 6000.0.40f1** met **iOS Build Support** (en Windows Build Support als je wilt) via Unity Hub.
+2. Open deze map als project. Bij de eerste keer openen draait `Transit Empire > Setup Project` automatisch: player settings, TextMeshPro-resources, URP 2D, de scène en de build-instellingen worden ingesteld. Vraagt Unity om een herstart (Input System), klik dan op *Yes*.
+3. Druk op **Play**. De game start vanzelf, er hoeft niets in de scène te staan.
+4. iOS: `Transit Empire > Build iOS Xcode Project`, open `Builds/iOS/Unity-iPhone.xcodeproj` in Xcode en kies je team om te signen.
+5. Unsigned IPA zonder Mac: voeg de drie secrets toe (zie [Unsigned IPA via GitHub Actions](#unsigned-ipa-via-github-actions)) en start de workflow **iOS unsigned IPA** op het tabblad *Actions*. De `.ipa` staat daarna bij de artifacts van die run.
+
+## Status: what is verified and what is not
+
+| Area | State |
+| --- | --- |
+| Simulation (world generation, cities, passengers, trains, economy, events, upgrades, saves) | Implemented, engine-free, covered by 18 headless tests |
+| Procedural art and audio (terrain, fog, sprites, dioramas, icons, SFX, generative music) | Implemented, rendered and inspected headlessly (see `Docs/Previews`) |
+| Unity layer (map, station view, UI, input, audio playback, boot) | Implemented and **type-checked** against Unity reference assemblies and package API stubs. It has **not yet been run inside the Unity Editor or on a device**. Expect some layout and tuning work after the first run. |
+| Editor setup and build menu | Type-checked. Run once in Unity to confirm. |
+| GitHub Actions IPA workflow | Written. The first real run needs your Unity licence secrets. |
+
+## Features
+
+- **Procedural continents** with fog of war and hidden city sites. Every save has a seed, so a world can be reproduced.
+- **More than 300 fictional city names**, never repeated within a save. Data-driven **city themes** (Industrial, Coastal, Technology, Cultural, Rural, Commercial, Capital, Frontier) change demand, fares, VIP chance and growth, and set the city's skyline in the station view.
+- **Explore New City**: costs scale (€5k → €15k → €39k → €89k …, tunable in `balance.json`); the discovery is staged on the map with camera, line drawing, a medallion pop and the mist lifting, followed by a city card. **Expeditions** open new continents by ferry.
+- **Automatic trains** with acceleration, braking, platform reservation and dwell time. All train motion lives in `TrainSystem`, so a manual driving mode can be added later.
+- **Passengers** (normal, VIP, tourist, business, worker) with real destinations, routed over the network (Dijkstra). Fares depend on distance and are **paid on arrival**.
+- **Weighted random events**, plus station, fleet and network upgrades.
+- **Two views**. The station view (a layered parallax diorama with arriving trains and travellers) is the only view at first. The world map unfolds once you have a second city. The transitions dive into and rise out of the map.
+- **Mobile first**: touch gestures through the Input System (legacy fallback included), safe-area aware UI, TextMeshPro, battery-saver mode, autosave and save-on-background with offline earnings, and versioned saves with migration.
+- **Audio is synthesised on the device**: 12 sound effects plus endless generative music and ambience.
+
+## Requirements
+
+- Unity **6000.0.40f1** (any 6000.0 LTS patch should work) with iOS Build Support.
+- Packages (already in `Packages/manifest.json`): URP 17, Input System 1.11, uGUI 2.0 (includes TextMeshPro), Newtonsoft JSON, 2D Sprite.
+- For local iOS builds: a Mac with Xcode 16 and an Apple ID to sign.
+
+## Manual steps in Unity
+
+The project contains no scenes, prefabs or generated settings. Everything is set up by the editor script `Assets/TransitEmpire/Scripts/Editor/ProjectSetup.cs`:
+
+1. Open the project. Setup runs once automatically; you can run it again any time with **Transit Empire > Setup Project**. It reports what it did in the Console.
+2. If Unity asks to restart after **Active Input Handling** is set to *Both*, accept.
+3. If the Console says the TextMeshPro essentials were not found, use **Window > TextMeshPro > Import TMP Essential Resources** and run Setup Project again (this adds the TMP shaders to *Always Included Shaders*).
+4. If URP setup fails, the game still renders correctly on the built-in pipeline: all world rendering uses the bundled unlit shader `TransitEmpire/Sprite`.
+5. Press Play in `Assets/TransitEmpire/Scenes/Main.unity`, or in any scene, because the game boots itself.
+
+Useful menu items: **Delete Save Data**, **Give €100k (Play Mode)**, **Build iOS Xcode Project** and **Build Windows**.
+
+## Building
+
+- **iOS (signed, local):** `Transit Empire > Build iOS Xcode Project` → open `Builds/iOS/Unity-iPhone.xcodeproj` → *Signing & Capabilities* → choose your team → run on a device. The bundle id is `com.transitempire.game`; change it in Player Settings if it is taken.
+- **Windows:** `Transit Empire > Build Windows` → `Builds/Windows/TransitEmpire.exe`.
+
+## Unsigned IPA via GitHub Actions
+
+`.github/workflows/ios-unsigned-ipa.yml` runs on every push to `main` that touches the Unity project, and manually through *Actions > iOS unsigned IPA > Run workflow*:
+
+1. **verify** (Ubuntu): runs `Tools/Verify/verify.sh`. This step needs no licence.
+2. **unity-ios** (Ubuntu, [GameCI](https://game.ci)): Unity exports the Xcode project through `ProjectSetup.BuildIosBatch`.
+3. **ipa** (macOS): `xcodebuild` with `CODE_SIGNING_ALLOWED=NO`, then `Payload/*.app` is zipped into **`TransitEmpire-unsigned.ipa`**. It is uploaded as the artifact `TransitEmpire-unsigned-ipa`.
+
+Add these **repository secrets** under *Settings > Secrets and variables > Actions*:
+
+| Secret | Value |
+| --- | --- |
+| `UNITY_EMAIL` | The e-mail address of your Unity account |
+| `UNITY_PASSWORD` | Your Unity account password |
+| `UNITY_LICENSE` | The full contents of your `Unity_lic.ulf` file |
+
+To get `Unity_lic.ulf`, activate a licence (Personal is fine) in Unity Hub on your own computer, then copy the file:
+
+- Windows: `C:\ProgramData\Unity\Unity_lic.ulf`
+- macOS: `/Library/Application Support/Unity/Unity_lic.ulf`
+- Linux: `~/.local/share/unity3d/Unity/Unity_lic.ulf`
+
+Without these secrets, the *verify* job still runs and passes, and the Unity job stops early with a clear error. The IPA is **unsigned**: it cannot be installed as-is. Re-sign it with a sideloading tool (for example AltStore or Sideloadly) or with your own certificate.
+
+## Project layout
+
+```
+Assets/TransitEmpire/
+  Resources/Data/      balance.json, themes.json, events.json, upgrades.json, city_names.txt   ← tune the game here
+  Resources/Fonts/     Barlow (SIL OFL)
+  Resources/Shaders/   TransitEmpireSprite (unlit, pipeline-agnostic), TransitEmpireMist (fog)
+  Scripts/Simulation/  engine-free game rules (no UnityEngine references)
+  Scripts/Procedural/  engine-free procedural art and audio
+  Scripts/Game/        Unity presentation: boot, camera, map, station view, UI, audio, input
+  Scripts/Editor/      project setup and build menu
+Tools/Verify/          headless tests and Unity type-check harness (outside Assets, ignored by Unity)
+Docs/                  architecture, art direction, previews
+```
+
+More detail: [Docs/ARCHITECTURE.md](Docs/ARCHITECTURE.md) and [Docs/ART_DIRECTION.md](Docs/ART_DIRECTION.md).
+
+## Headless verification
+
+```bash
+./Tools/Verify/verify.sh
+```
+
+This needs the .NET 8 SDK. It compiles the engine-free assemblies with warnings treated as errors and runs the test suite (determinism, save round-trips, balance, performance, art and audio sanity). It then type-checks the whole Unity layer twice, with and without `ENABLE_INPUT_SYSTEM`, plus the editor tooling. The type-check uses public Unity reference assemblies and signature stubs for TextMeshPro, uGUI, the Input System and URP, so it proves the code compiles against those APIs, not that it behaves correctly.
+
+Previews and the balance report:
+
+```bash
+dotnet run --project Tools/Verify/Tests -c Release -- previews
+```
+
+```bash
+dotnet run --project Tools/Verify/Tests -c Release -- balance
+```
+
+## Replacing the procedural art
+
+Every sprite requested through `SpriteFactory.Get(key, …)` first looks for `Resources/ArtOverrides/<key>.png`. Drop in a hand-painted texture with the same key to replace the generated one, with no code changes. Useful keys:
+
+- `icon_<glyph>` (for example `icon_coin`, `icon_explore`)
+- `map_station_<glyph>_<hex>`, `map_locomotive`, `map_carriage`, `map_train_dot`
+- `map_backdrop`, `map_grain`, `map_cloud_0` to `map_cloud_3`
+- `fx_glow`, `fx_vignette`, `fx_mote`
+- `ui_rounded`, `ui_outline`, `ui_pill`, `ui_shadow` (sliced; keep the same proportions)
+
+The terrain and the station dioramas are painted per world and per city, so they don't go through overrides. To replace them, change `TerrainRenderer` and `DioramaRenderer`, or add layered art for each theme.
+
+## Credits
+
+- Code, procedural art, music and sound: this project.
+- [Barlow](https://github.com/jpt/barlow) typeface by Jeremy Tribby, SIL Open Font License 1.1 (`Assets/TransitEmpire/Resources/Fonts/OFL.txt`).

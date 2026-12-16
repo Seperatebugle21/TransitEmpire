@@ -1,0 +1,52 @@
+# Architecture
+
+## Assemblies
+
+| Assembly | Engine | Purpose |
+| --- | --- | --- |
+| `TransitEmpire.Simulation` | none (`noEngineReferences`) | All game rules: world generation, cities, network, passengers, trains, economy, events, upgrades, saves. Deterministic and fully testable outside Unity. |
+| `TransitEmpire.Procedural` | none | Pure C# painter (SDF shapes, blur, gradients), terrain, fog, sprites, glyphs, station dioramas, and synthesised SFX and music. Produces `Image` and `float[]` buffers. |
+| `TransitEmpire.Game` | Unity | Presentation only. Mirrors the simulation, turns buffers into textures and clips, handles input and UI. |
+| `TransitEmpire.Editor` | Unity Editor | Project setup and the build menu. |
+
+The Game layer never changes simulation state directly. It calls commands on the `GameSimulation` facade (`TryExplore`, `TryOpenContinent`, `TryPurchaseUpgrade`) and listens to its C# events (`CityDiscovered`, `TrainArrived`, `UpgradePurchased`, `MoneyChanged`, and `Events.Started`/`Ended`).
+
+## Runtime flow
+
+```
+GameBootstrap (auto-boot, RuntimeInitializeOnLoadMethod)
+ ├─ SpriteFactory, UiTheme (runtime TMP font assets), InputRouter, Map Camera
+ ├─ UiRoot.CreateShell → LoadingScreen
+ └─ Boot coroutine
+     1. GameData from Resources/Data, save → GameSimulation.Load (or NewGame with a fresh seed)
+     2. GameSession (ticks the sim, autosave every 30 s, save on pause/background)
+     3. WorldMapView.Build (terrain painted on a worker thread, fog, layers)
+     4. AudioManager (SFX rendered on a worker thread, streaming music and ambience)
+     5. StationSceneView, HUD and panels, ViewDirector.Begin
+```
+
+`Game` is a small static registry (`Game.Sim`, `Game.Map`, `Game.Ui` …), so references stay explicit without a DI framework.
+
+## Views
+
+- **ViewDirector** owns the mode (`Station` or `Map`), every transition and input routing. With one station only the station view exists. From the second city the map unlocks, and every discovery is told on the map (camera move → line inks in → medallion pops → mist lifts → city card).
+- **WorldMapView** composes `RouteLayer`, `StationLayer`, `TrainLayer`, `FogLayer` and `AtmosphereLayer`. World units are kilometres (1 unit = 1 km, world 6400 × 4000). Markers, labels and line widths are scaled from the camera so they keep a constant size on screen. Labels are decluttered greedily by population every 0.12 s. Trains switch between dots and locomotive-plus-carriages by zoom level, and everything is culled to the camera rectangle.
+- **StationSceneView** renders a city's six diorama layers as RawImages in a screen-space canvas. They get parallax panning, a drifting mist band and day/night tinting. Trains are placed from the simulation state: approaching within 4.5 km, dwelling at the platform, or departing within 4.5 km. Travellers follow the station's waiting count and walk to the doors when a train arrives.
+
+## Simulation notes
+
+- PCG32 RNG. Discovery randomness is seeded by `Hash(seed, discoveryIndex)`, so the same seed always grows the same world in the same order.
+- Passengers travel in `PassengerGroup` structs queued per outgoing route at each station. Next hops come from all-pairs Dijkstra, recomputed only when the network changes. Destinations use a gravity model (population ÷ distance^k).
+- Trains accelerate, cruise and brake to stop exactly at the platform. They reserve a platform before entering and hold at the signal when every platform is busy. Dwell time grows with the number of passengers handled.
+- Fares are distance-based and scaled by passenger type, origin theme, overseas trips, upgrades and events. They are paid only when the passenger reaches their destination.
+- The simulation ticks in fixed 0.1 s substeps. A 251-station, 750-train network costs about 0.04–0.12 ms per frame on a desktop CPU.
+
+## Saves
+
+JSON (Newtonsoft) with a `version` field and a migration chain. Saves from a newer version are refused rather than corrupted. Only state is stored: stations, routes, upgrade levels, events, money, statistics and used names. Terrain and route geometry are regenerated from the seed, so a 10-station save is about 4 KB. Writes are atomic (temp file + replace) and keep a backup. Offline earnings are a capped fraction of the recent income rate.
+
+## Extending
+
+- **Content**: themes, events, upgrades, passenger types and balance live in `Resources/Data/*.json`, and new entries need no code. An upgrade effect names a stat (`Stats.*`) and a `mult` or `add` mode.
+- **Manual train mode**: all train motion is in `TrainSystem.Move`/`Arrive`/`Depart`. A future manual mode can set a target speed or hold flag on `Train` and let `TrainSystem` respect it. The views already render from the simulation state alone.
+- **Art**: see the override path in the README and `Docs/ART_DIRECTION.md`.
