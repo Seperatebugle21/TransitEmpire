@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Type-checks the editor tooling (TransitEmpire.Editor). The only public UnityEditor
+    reference assembly available is 2021.1, so APIs newer than that (NamedBuildTarget) are
+    reported here and must be reviewed by hand; everything else is checked for real.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>TransitEmpire.Editor</AssemblyName>
+    <NoWarn>CS0618</NoWarn>
+    <UnityRefs Condition="'$(UnityRefs)' == ''">$(MSBuildThisFileDirectory)../out/unityrefs</UnityRefs>
+    <DefineConstants>$(DefineConstants);TE_HAS_URP;UNITY_EDITOR</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../Assets/TransitEmpire/Scripts/Editor/**/*.cs" />
+    <Compile Include="../Stubs/Editor/*.cs" />
+    <ProjectReference Include="../UnityCheck/UnityCheck.csproj" />
+    <ProjectReference Include="../Core/TransitEmpire.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="$(UnityRefs)/UnityEngine*.dll" Private="false" />
+    <Reference Include="$(UnityRefs)/UnityEditor.dll" Private="false" />
+  </ItemGroup>
+</Project>

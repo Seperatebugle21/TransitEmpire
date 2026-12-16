@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Type-checks the Unity presentation layer (TransitEmpire.Game) without a Unity install.
+    UnityEngine comes from public reference assemblies (run fetch-unity-refs.sh first);
+    TextMeshPro, uGUI and the Input System are replaced by signature stubs in ../Stubs,
+    written against the packages' public source. This catches typos, wrong signatures and
+    engine API misuse; it cannot prove runtime behaviour.
+    Build both input paths:  dotnet build  and  dotnet build -p:InputSystem=false
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>TransitEmpire.Game</AssemblyName>
+    <NoWarn>CS0618;CS0067;CS0414;CS0649;CS0169</NoWarn>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <UnityRefs Condition="'$(UnityRefs)' == ''">$(MSBuildThisFileDirectory)../out/unityrefs</UnityRefs>
+    <InputSystem Condition="'$(InputSystem)' == ''">true</InputSystem>
+    <DefineConstants Condition="'$(InputSystem)' == 'true'">$(DefineConstants);ENABLE_INPUT_SYSTEM</DefineConstants>
+    <DefineConstants>$(DefineConstants);UNITY_6000_0_OR_NEWER</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../Assets/TransitEmpire/Scripts/Game/**/*.cs" />
+    <Compile Include="../Stubs/*.cs" />
+    <ProjectReference Include="../Core/TransitEmpire.Core.csproj" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="$(UnityRefs)/UnityEngine*.dll" Exclude="$(UnityRefs)/UnityEngine.dll" Private="false" />
+  </ItemGroup>
+</Project>

@@ -33,6 +33,7 @@ crashlytics-build.properties
 .vscode/
 .DS_Store
 # Verification harness build output (Tools/ is outside Assets/, Unity ignores it)
+!Tools/**/*.csproj
 Tools/**/bin/
 Tools/**/obj/
 Tools/Verify/out/
