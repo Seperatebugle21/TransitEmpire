@@ -45,13 +45,21 @@ namespace TransitEmpire.EditorTools
         public static void SetupFromMenu() => RunSetup(true);
 
         /// <summary>Entry point for command-line/CI use: -executeMethod TransitEmpire.EditorTools.ProjectSetup.SetupBatch</summary>
-        public static void SetupBatch() => RunSetup(false);
+        public static void SetupBatch() => RunSetup(false, true);
 
-        public static void RunSetup(bool verbose)
+        public static void RunSetup(bool verbose) => RunSetup(verbose, true);
+
+        /// <param name="changeInput">
+        /// Switching Active Input Handling only takes effect after an editor restart. Inside a
+        /// batch build it would make the editor and player script layouts disagree, so CI skips it
+        /// (the game supports both the legacy and the new input path).
+        /// </param>
+        public static void RunSetup(bool verbose, bool changeInput)
         {
             var log = new List<string>();
             ConfigurePlayer(log);
-            ConfigureInput(log);
+            if (changeInput) ConfigureInput(log);
+            else log.Add("Input: left unchanged (batch build)");
             ImportTmpEssentials(log);
             ConfigureRenderPipeline(log);
             EnsureScene(log);
@@ -227,7 +235,7 @@ namespace TransitEmpire.EditorTools
         /// <summary>CI entry point: -executeMethod TransitEmpire.EditorTools.ProjectSetup.BuildIosBatch</summary>
         public static void BuildIosBatch()
         {
-            RunSetup(false);
+            RunSetup(false, false);
             // GameCI passes -customBuildPath; a plain command line can use TE_IOS_OUTPUT.
             string output = CommandLineValue("-customBuildPath") ?? Environment.GetEnvironmentVariable("TE_IOS_OUTPUT");
             BuildIos(string.IsNullOrEmpty(output) ? "Builds/iOS" : output);
