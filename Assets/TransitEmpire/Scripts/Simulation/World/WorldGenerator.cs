@@ -52,6 +52,7 @@ namespace TransitEmpire.Simulation
             ShapeTerrain(map, shapes, seed);
             for (int pass = 0; pass < 4 && GrowSmallContinents(map, shapes); pass++) ShapeTerrain(map, shapes, seed);
             ComputeCoastDistance(map);
+            ComputeMainland(map);
             ComputeClimate(map, shapes, seed);
             AssignBiomes(map);
             TraceRivers(map, new Rng(MathUtil.Hash(seed, 0x2177)));
@@ -107,7 +108,7 @@ namespace TransitEmpire.Simulation
                 for (int l = 1; l <= lobeCount; l++)
                 {
                     float angle = rng.NextFloat() * MathUtil.Tau;
-                    float dist = radius * rng.Range(0.3f, 0.68f);
+                    float dist = radius * rng.Range(0.35f, 0.85f);
                     var offset = new Vec2(MathUtil.Cos(angle), MathUtil.Sin(angle)) * dist;
                     lobes[l] = MakeLobe(centers[i] + offset, radius * rng.Range(0.38f, 0.66f), rng);
                 }
@@ -126,7 +127,7 @@ namespace TransitEmpire.Simulation
         private static Lobe MakeLobe(Vec2 center, float radius, Rng rng)
         {
             float a = rng.NextFloat() * MathUtil.Pi;
-            return new Lobe { Center = center, Radius = radius, Stretch = rng.Range(0.62f, 1.45f), CosA = MathUtil.Cos(a), SinA = MathUtil.Sin(a) };
+            return new Lobe { Center = center, Radius = radius, Stretch = rng.Range(0.55f, 1.75f), CosA = MathUtil.Cos(a), SinA = MathUtil.Sin(a) };
         }
 
         private static float LobeValue(in Lobe lobe, Vec2 q)
@@ -143,6 +144,8 @@ namespace TransitEmpire.Simulation
             var warp = new Noise(MathUtil.Hash(seed, 2));
             var detail = new Noise(MathUtil.Hash(seed, 3));
             var ridge = new Noise(MathUtil.Hash(seed, 4));
+            var fineWarp = new Noise(MathUtil.Hash(seed, 7));
+            var islands = new Noise(MathUtil.Hash(seed, 8));
             const float warpFrequency = 1f / 950f;
             const float warpAmount = 300f;
 
@@ -154,6 +157,10 @@ namespace TransitEmpire.Simulation
                     var q = new Vec2(
                         p.x + warp.Fbm(p.x * warpFrequency, p.y * warpFrequency, 4) * warpAmount,
                         p.y + warp.Fbm(p.x * warpFrequency + 41.3f, p.y * warpFrequency - 17.9f, 4) * warpAmount);
+                    // A second, finer warp breaks coastlines into bays, capes and peninsulas.
+                    q = new Vec2(
+                        q.x + fineWarp.Fbm(q.x / 260f, q.y / 260f, 3) * 95f,
+                        q.y + fineWarp.Fbm(q.x / 260f + 13.7f, q.y / 260f + 5.1f, 3) * 95f);
 
                     float best = -10f, second = -10f;
                     int bestId = -1;
@@ -168,16 +175,22 @@ namespace TransitEmpire.Simulation
 
                     // Force an ocean channel where two continents meet so every continent is an island.
                     float channel = Math.Max(0f, 1f - (best - second) / 0.22f) * 0.75f;
-                    float e = best * 0.95f + detail.Fbm(p.x / 520f, p.y / 520f, 5) * 0.3f - 0.05f - channel;
+                    float e = best * 0.6f + detail.Fbm(p.x / 520f, p.y / 520f, 6) * 0.3f - 0.04f - channel;
+                    // Scattered islands on the continental shelves.
+                    if (best > -0.55f && best < 0.12f)
+                    {
+                        float isl = islands.Fbm(p.x / 170f, p.y / 170f, 3) - 0.42f;
+                        if (isl > 0f) e = Math.Max(e, isl * 1.6f - 0.04f - channel);
+                    }
 
                     float edge = Math.Min(Math.Min(p.x / map.Width, 1f - p.x / map.Width), Math.Min(p.y / map.Height, 1f - p.y / map.Height));
                     if (edge < 0.09f) e -= (0.09f - edge) / 0.09f;
 
                     if (e > 0f && bestId >= 0)
                     {
-                        float mask = MathUtil.SmoothStep(0.04f, 0.4f, e);
+                        float mask = MathUtil.SmoothStep(0.08f, 0.38f, e);
                         float r = ridge.Ridged(p.x / 760f, p.y / 760f, 4);
-                        e += r * r * r * 0.8f * mask * shapes[bestId].Ruggedness;
+                        e += r * r * r * 0.95f * mask * shapes[bestId].Ruggedness;
                     }
 
                     int idx = map.Index(gx, gy);
@@ -216,6 +229,49 @@ namespace TransitEmpire.Simulation
                 changed = true;
             }
             return changed;
+        }
+
+        /// <summary>Marks, per continent, the largest connected land mass (islands stay decorative).</summary>
+        private static void ComputeMainland(WorldMap map)
+        {
+            int w = map.GridWidth, h = map.GridHeight;
+            var component = new int[w * h];
+            for (int i = 0; i < component.Length; i++) component[i] = -1;
+            var sizes = new List<int>();
+            var owner = new List<byte>();
+            var stack = new Stack<int>();
+            for (int start = 0; start < component.Length; start++)
+            {
+                byte cid = map.ContinentIds[start];
+                if (cid == WorldMap.NoContinent || component[start] >= 0) continue;
+                int id = sizes.Count;
+                int size = 0;
+                stack.Push(start);
+                component[start] = id;
+                while (stack.Count > 0)
+                {
+                    int i = stack.Pop();
+                    size++;
+                    int x = i % w, y = i / w;
+                    for (int k = 0; k < 4; k++)
+                    {
+                        int nx = x + Dx[k], ny = y + Dy[k];
+                        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+                        int ni = ny * w + nx;
+                        if (component[ni] >= 0 || map.ContinentIds[ni] != cid) continue;
+                        component[ni] = id;
+                        stack.Push(ni);
+                    }
+                }
+                sizes.Add(size);
+                owner.Add(cid);
+            }
+            var biggest = new Dictionary<byte, int>();
+            for (int c = 0; c < sizes.Count; c++)
+                if (!biggest.TryGetValue(owner[c], out int b) || sizes[c] > sizes[b]) biggest[owner[c]] = c;
+            map.Mainland = new bool[w * h];
+            for (int i = 0; i < component.Length; i++)
+                map.Mainland[i] = component[i] >= 0 && biggest[owner[component[i]]] == component[i];
         }
 
         /// <summary>Two-pass chamfer distance transform: distance (in cells) from land to water.</summary>
@@ -337,7 +393,7 @@ namespace TransitEmpire.Simulation
             rng.Shuffle(candidates);
             int landCells = 0;
             for (int i = 0; i < map.Elevation.Length; i++) if (map.Elevation[i] > map.SeaLevel) landCells++;
-            int targetRivers = Math.Max(6, landCells / 230);
+            int targetRivers = Math.Max(6, landCells / 420);
 
             var path = new List<int>();
             var visited = new HashSet<int>();
@@ -376,6 +432,7 @@ namespace TransitEmpire.Simulation
                         if (ne < bestE) { bestE = ne; next = ni; }
                     }
                     if (next < 0) break;
+                    if (LoopsBack(path, next, w)) break; // wandering in a pit: reject this river
                     if (map.Elevation[next] <= map.SeaLevel) { path.Add(next); reachedWater = true; break; }
                     if (riverCell[next] >= 0) { path.Add(next); merged = true; break; }
                     current = next;
@@ -392,8 +449,41 @@ namespace TransitEmpire.Simulation
                     if (i < path.Count - 1) riverCell[path[i]] = map.Rivers.Count;
                 }
                 river.Strength = MathUtil.Clamp01(path.Count / 55f);
+                Meander(river, map, rng);
                 map.Rivers.Add(river);
             }
+        }
+
+        /// <summary>True when <paramref name="next"/> comes back close to an earlier part of the path.</summary>
+        private static bool LoopsBack(List<int> path, int next, int w)
+        {
+            int nx = next % w, ny = next / w;
+            for (int i = 0; i < path.Count - 5; i++)
+            {
+                int dx = path[i] % w - nx, dy = path[i] / w - ny;
+                if (dx * dx + dy * dy <= 4) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Smooths the grid-stepped path and adds gentle, noise-driven meanders.</summary>
+        private static void Meander(River river, WorldMap map, Rng rng)
+        {
+            List<Vec2> pts = river.Points;
+            RouteGeometry.Chaikin(pts, 2);
+            var noise = new Noise(rng.Range(0, int.MaxValue));
+            float travelled = 0f;
+            var result = new List<Vec2>(pts.Count);
+            for (int i = 0; i < pts.Count; i++)
+            {
+                if (i > 0) travelled += Vec2.Distance(pts[i - 1], pts[i]);
+                Vec2 dir = i < pts.Count - 1 ? (pts[i + 1] - pts[i]).Normalized : (pts[i] - pts[i - 1]).Normalized;
+                float edgeFade = Math.Min(1f, Math.Min(i, pts.Count - 1 - i) / 3f);
+                float offset = noise.Fbm(travelled / 55f, 0.5f, 2) * map.CellSize * 0.55f * edgeFade;
+                result.Add(pts[i] + dir.Perp * offset);
+            }
+            pts.Clear();
+            pts.AddRange(result);
         }
 
         private static Vec2 CellCenter(WorldMap map, int index)
@@ -457,6 +547,9 @@ namespace TransitEmpire.Simulation
                 if (e < 0.035f || e > 0.78f) continue;
                 int cid = map.ContinentAt(p);
                 if (cid < 0) continue;
+                int gxm = MathUtil.Clamp((int)(p.x / map.CellSize), 0, map.GridWidth - 1);
+                int gym = MathUtil.Clamp((int)(p.y / map.CellSize), 0, map.GridHeight - 1);
+                if (!map.Mainland[map.Index(gxm, gym)]) continue;
                 Biome biome = map.BiomeAt(p);
                 if (biome == Biome.Snow || biome == Biome.Rock) continue;
 

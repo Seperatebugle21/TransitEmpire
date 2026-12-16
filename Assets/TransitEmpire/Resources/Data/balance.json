@@ -2,7 +2,7 @@
   "world": {
     "width": 6400,
     "height": 4000,
-    "gridWidth": 320,
+    "gridWidth": 448,
     "continentCount": 5,
     "seaLevel": 0.0,
     "siteSpacing": 100,

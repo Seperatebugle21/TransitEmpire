@@ -28,7 +28,7 @@ namespace TransitEmpire.Simulation
         public float width = 6400f;
         public float height = 4000f;
         /// <summary>Simulation grid resolution (cells along X). Height follows aspect ratio.</summary>
-        public int gridWidth = 320;
+        public int gridWidth = 448;
         public int continentCount = 5;
         public float seaLevel = 0.0f;
         public float siteSpacing = 150f;

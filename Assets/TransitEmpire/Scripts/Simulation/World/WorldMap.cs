@@ -84,6 +84,8 @@ namespace TransitEmpire.Simulation
         public Biome[] Biomes;
         /// <summary>Distance from each cell to the nearest ocean (land cells) in cells.</summary>
         public float[] CoastDistance;
+        /// <summary>True for land cells that belong to their continent's main landmass (sites only go there).</summary>
+        public bool[] Mainland;
 
         public readonly List<Continent> Continents = new List<Continent>();
         public readonly List<CitySite> Sites = new List<CitySite>();
@@ -95,7 +97,9 @@ namespace TransitEmpire.Simulation
 
         public bool InBounds(Vec2 p) => p.x >= 0f && p.y >= 0f && p.x <= Width && p.y <= Height;
 
-        public float SampleElevation(Vec2 p) => SampleGrid(Elevation, p);
+        /// <summary>Bicubic (Catmull-Rom) elevation: smooth coastlines without grid artefacts.
+        /// The renderer uses this exact function, so painted coasts match gameplay land checks.</summary>
+        public float SampleElevation(Vec2 p) => SampleBicubic(Elevation, p);
         public float SampleMoisture(Vec2 p) => SampleGrid(Moisture, p);
         public float SampleTemperature(Vec2 p) => SampleGrid(Temperature, p);
 
@@ -134,6 +138,46 @@ namespace TransitEmpire.Simulation
             float c = field[y1 * GridWidth + x0];
             float d = field[y1 * GridWidth + x1];
             return MathUtil.Lerp(MathUtil.Lerp(a, b, tx), MathUtil.Lerp(c, d, tx), ty);
+        }
+
+        public float SampleBicubic(float[] field, Vec2 p)
+        {
+            float fx = p.x / CellSize - 0.5f;
+            float fy = p.y / CellSize - 0.5f;
+            int xi = (int)Math.Floor(fx);
+            int yi = (int)Math.Floor(fy);
+            float tx = fx - xi, ty = fy - yi;
+            float result = 0f;
+            for (int j = -1; j <= 2; j++)
+            {
+                int y = MathUtil.Clamp(yi + j, 0, GridHeight - 1);
+                int row = y * GridWidth;
+                float r0 = field[row + MathUtil.Clamp(xi - 1, 0, GridWidth - 1)];
+                float r1 = field[row + MathUtil.Clamp(xi, 0, GridWidth - 1)];
+                float r2 = field[row + MathUtil.Clamp(xi + 1, 0, GridWidth - 1)];
+                float r3 = field[row + MathUtil.Clamp(xi + 2, 0, GridWidth - 1)];
+                float v = CatmullRom(r0, r1, r2, r3, tx);
+                result += v * CatmullRomWeight(j, ty);
+            }
+            return result;
+        }
+
+        private static float CatmullRom(float p0, float p1, float p2, float p3, float t)
+        {
+            float t2 = t * t, t3 = t2 * t;
+            return 0.5f * (2f * p1 + (-p0 + p2) * t + (2f * p0 - 5f * p1 + 4f * p2 - p3) * t2 + (-p0 + 3f * p1 - 3f * p2 + p3) * t3);
+        }
+
+        private static float CatmullRomWeight(int j, float t)
+        {
+            float t2 = t * t, t3 = t2 * t;
+            switch (j)
+            {
+                case -1: return 0.5f * (-t + 2f * t2 - t3);
+                case 0: return 0.5f * (2f - 5f * t2 + 3f * t3);
+                case 1: return 0.5f * (t + 4f * t2 - 3f * t3);
+                default: return 0.5f * (-t2 + t3);
+            }
         }
 
         /// <summary>Length of water along the straight segment a→b, in km (sampled every few km).</summary>
