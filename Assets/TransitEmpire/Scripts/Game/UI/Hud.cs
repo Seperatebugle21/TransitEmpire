@@ -1,0 +1,326 @@
+using System.Collections.Generic;
+using TMPro;
+using TransitEmpire.Simulation;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace TransitEmpire.Game
+{
+    /// <summary>
+    /// The always-visible layer: treasury and income (top left), clock and live events (top
+    /// centre), company/settings (top right), the context card for the current station or map
+    /// selection (bottom left) and the Explore call to action (bottom right).
+    /// </summary>
+    public sealed class Hud : MonoBehaviour
+    {
+        private RectTransform _root;
+        private TextMeshProUGUI _money, _income, _clock, _fps;
+        private Image _clockIcon;
+        private RectTransform _eventsRow;
+        private readonly List<(ActiveEvent evt, Image ring)> _eventChips = new List<(ActiveEvent, Image)>();
+        private int _eventSignature = -1;
+
+        private UiButton _explore, _expedition, _viewToggle;
+        private TextMeshProUGUI _exploreCost, _expeditionText;
+        private Image _exploreProgress;
+        private RectTransform _tutorial;
+
+        private RectTransform _card;
+        private TextMeshProUGUI _cardTitle, _cardSubtitle, _cardStats;
+        private Image _cardStripe;
+        private UiButton _cardPrimary, _cardSecondary;
+        private int _cardStation = -2;
+        private ViewMode _cardMode;
+
+        private double _shownMoney;
+        private float _slowTick;
+        private float _fpsTime;
+        private int _fpsFrames;
+
+        public StationPanel StationPanel { get; private set; }
+        public NetworkPanel NetworkPanel { get; private set; }
+        public SettingsPanel SettingsPanel { get; private set; }
+
+        public void Build(RectTransform root)
+        {
+            _root = root;
+            BuildTreasury();
+            BuildClock();
+            BuildTopRight();
+            BuildExplore();
+            BuildCard();
+            StationPanel = StationPanel.Create(transform);
+            NetworkPanel = NetworkPanel.Create(transform);
+            SettingsPanel = SettingsPanel.Create(transform);
+            _shownMoney = Game.Sim.Money;
+            SetVisible(false, true);
+        }
+
+        // ------------------------------------------------------------------ construction
+
+        private void BuildTreasury()
+        {
+            Image panel = UiFactory.Panel("Treasury", _root);
+            RectTransform rt = (RectTransform)panel.transform.parent;
+            rt.Place(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(28f, -24f), new Vector2(430f, 130f));
+            Image coin = UiFactory.Icon("Coin", rt, "coin", 56f, UiTheme.Accent);
+            coin.rectTransform.Place(new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(24f, 8f), new Vector2(56f, 56f));
+            _money = UiFactory.Text("Money", rt, "", 54f, FontWeight.Bold, UiTheme.Text);
+            _money.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(98f, -12f), new Vector2(320f, 66f));
+            _income = UiFactory.Text("Income", rt, "", 24f, FontWeight.Medium, UiTheme.Positive);
+            _income.rectTransform.Place(new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(100f, 14f), new Vector2(320f, 34f));
+        }
+
+        private void BuildClock()
+        {
+            Image panel = UiFactory.Panel("Clock", _root);
+            RectTransform rt = (RectTransform)panel.transform.parent;
+            rt.Place(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(300f, 76f));
+            _clockIcon = UiFactory.Icon("Sun", rt, "sun", 36f, UiTheme.Accent);
+            _clockIcon.rectTransform.Place(new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(22f, 0f), new Vector2(36f, 36f));
+            _clock = UiFactory.Text("Time", rt, "", 28f, FontWeight.SemiBold, UiTheme.Text, TextAlignmentOptions.Center);
+            _clock.rectTransform.Stretch(60f, 18f, 0f, 0f);
+
+            _eventsRow = UiFactory.Rect("Events", _root);
+            _eventsRow.Place(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -112f), new Vector2(900f, 60f));
+            var h = _eventsRow.gameObject.AddComponent<HorizontalLayoutGroup>();
+            h.spacing = 12f;
+            h.childAlignment = TextAnchor.MiddleCenter;
+            h.childControlWidth = false;
+            h.childControlHeight = false;
+            h.childForceExpandWidth = false;
+
+            _fps = UiFactory.Text("FPS", _root, "", 20f, FontWeight.Medium, UiTheme.TextMuted);
+            _fps.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -164f), new Vector2(200f, 28f));
+        }
+
+        private void BuildTopRight()
+        {
+            UiButton settings = UiFactory.Button("Settings", _root, null, "gear", ButtonStyle.Icon, () => SettingsPanel.Open());
+            ((RectTransform)settings.transform).Place(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-28f, -24f), new Vector2(96f, 96f));
+            UiButton company = UiFactory.Button("Company", _root, null, "wrench", ButtonStyle.Icon, () => NetworkPanel.Open());
+            ((RectTransform)company.transform).Place(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-140f, -24f), new Vector2(96f, 96f));
+            _viewToggle = UiFactory.Button("View", _root, null, "map", ButtonStyle.Icon, () => Game.Views.ToggleView());
+            ((RectTransform)_viewToggle.transform).Place(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-252f, -24f), new Vector2(96f, 96f));
+        }
+
+        private void BuildExplore()
+        {
+            _explore = UiFactory.Button("Explore", _root, "Explore new city", "explore", ButtonStyle.Primary, () => Game.Views.Explore());
+            var rt = (RectTransform)_explore.transform;
+            rt.Place(new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-28f, 28f), new Vector2(470f, 128f));
+            _explore.Sound = "whoosh";
+            _explore.Label.rectTransform.Stretch(96f, 24f, 14f, 50f);
+            _explore.Label.alignment = TextAlignmentOptions.BottomLeft;
+            _explore.Label.fontSize = 32f;
+            _explore.IconImage.rectTransform.sizeDelta = new Vector2(56f, 56f);
+            _explore.IconImage.rectTransform.anchoredPosition = new Vector2(24f, 0f);
+            _exploreCost = UiFactory.Text("Cost", rt, "", 28f, FontWeight.Bold, UiTheme.Ink);
+            _exploreCost.rectTransform.Stretch(98f, 24f, 72f, 18f);
+            _exploreProgress = UiFactory.ProgressBar("Progress", rt, UiTheme.Ink.WithAlpha(0.65f), out Image track);
+            ((RectTransform)_exploreProgress.transform.parent).Place(new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(98f, 12f), new Vector2(340f, 6f));
+            track.color = UiTheme.Ink.WithAlpha(0.15f);
+
+            _expedition = UiFactory.Button("Expedition", _root, "", "globe", ButtonStyle.Secondary, () => Game.Views.OpenContinent());
+            ((RectTransform)_expedition.transform).Place(new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-28f, 172f), new Vector2(470f, 92f));
+            _expedition.Sound = "whoosh";
+            _expedition.Label.fontSize = 24f;
+            _expedition.Label.alignment = TextAlignmentOptions.Left;
+            _expeditionText = _expedition.Label;
+
+            _tutorial = UiFactory.Rect("Tutorial", _root);
+            _tutorial.Place(new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-520f, 60f), new Vector2(430f, 96f));
+            Image bubble = UiFactory.Panel("Bubble", _tutorial, UiTheme.PanelRaised, true, false);
+            ((RectTransform)bubble.transform.parent).Stretch();
+            TextMeshProUGUI tip = UiFactory.Text("Text", _tutorial, "Your railway has one lonely station.\nExplore to found a second city.", 22f, FontWeight.Medium, UiTheme.Text);
+            tip.textWrappingMode = TextWrappingModes.Normal;
+            tip.rectTransform.Stretch(22f, 40f, 10f, 10f);
+            Image arrow = UiFactory.Icon("Arrow", _tutorial, "back", 34f, UiTheme.Accent);
+            arrow.rectTransform.Place(new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-18f, 0f), new Vector2(34f, 34f));
+            arrow.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 180f);
+        }
+
+        private void BuildCard()
+        {
+            Image panel = UiFactory.Panel("Context Card", _root);
+            _card = (RectTransform)panel.transform.parent;
+            _card.Place(new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(28f, 28f), new Vector2(620f, 200f));
+            _cardStripe = UiFactory.Image("Stripe", _card, Game.Sprites.Pill, UiTheme.Accent);
+            _cardStripe.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(26f, -28f), new Vector2(6f, 66f));
+            _cardTitle = UiFactory.Text("Title", _card, "", 44f, FontWeight.Bold);
+            _cardTitle.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(48f, -16f), new Vector2(540f, 56f));
+            _cardSubtitle = UiFactory.Caption("Subtitle", _card, "", 19f);
+            _cardSubtitle.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(50f, -70f), new Vector2(540f, 28f));
+            _cardStats = UiFactory.Text("Stats", _card, "", 22f, FontWeight.Medium, UiTheme.TextSecondary);
+            _cardStats.rectTransform.Place(new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(50f, 30f), new Vector2(300f, 34f));
+            _cardPrimary = UiFactory.Button("Primary", _card, "Manage", "upgrade", ButtonStyle.Secondary, OnCardPrimary);
+            ((RectTransform)_cardPrimary.transform).Place(new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-20f, 20f), new Vector2(230f, 76f));
+            _cardPrimary.Label.fontSize = 26f;
+            _cardSecondary = UiFactory.Button("Secondary", _card, "Enter", "station", ButtonStyle.Ghost, OnCardSecondary);
+            ((RectTransform)_cardSecondary.transform).Place(new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-262f, 20f), new Vector2(190f, 76f));
+            _cardSecondary.Label.fontSize = 26f;
+        }
+
+        // ------------------------------------------------------------------ behaviour
+
+        public void SetVisible(bool visible, bool instant = false)
+        {
+            CanvasGroup g = _root.Group();
+            g.blocksRaycasts = visible;
+            if (instant) g.alpha = visible ? 1f : 0f;
+            else Tweens.To(g.alpha, visible ? 1f : 0f, 0.4f, a => g.alpha = a, Ease.OutCubic, owner: g);
+        }
+
+        private void OnCardPrimary()
+        {
+            int id = Game.Views.FocusStation;
+            if (id >= 0) StationPanel.Open(id);
+        }
+
+        private void OnCardSecondary()
+        {
+            int id = Game.Views.FocusStation;
+            if (id < 0) return;
+            if (Game.Views.Mode == ViewMode.Map) Game.Views.EnterStation(id);
+            else Game.Views.ShowMap();
+        }
+
+        private void Update()
+        {
+            GameSimulation sim = Game.Sim;
+            if (sim == null) return;
+            float dt = Time.unscaledDeltaTime;
+
+            // Treasury counts towards the real value, so income "ticks up" visibly.
+            double target = sim.Money;
+            _shownMoney = System.Math.Abs(target - _shownMoney) < 0.5 ? target : _shownMoney + (target - _shownMoney) * (1.0 - System.Math.Exp(-8.0 * dt));
+            _money.text = NumberFormat.Money(System.Math.Round(_shownMoney));
+
+            ViewDirector views = Game.Views;
+            double cost = sim.NextExplorationCost;
+            ExploreBlocker blocker = sim.CanExplore();
+            _explore.Interactable = blocker == ExploreBlocker.None && views.CanAct;
+            _exploreCost.text = blocker == ExploreBlocker.NoSitesLeft ? "Continent fully explored" : NumberFormat.Money(cost);
+            _exploreProgress.fillAmount = blocker == ExploreBlocker.NoSitesLeft ? 1f : Mathf.Clamp01((float)(sim.Money / cost));
+            _exploreProgress.transform.parent.gameObject.SetActive(blocker == ExploreBlocker.NotEnoughMoney);
+
+            _slowTick -= dt;
+            if (_slowTick <= 0f)
+            {
+                _slowTick = 0.25f;
+                SlowUpdate(sim, views);
+            }
+
+            if (Game.Settings.showFps)
+            {
+                _fpsFrames++;
+                _fpsTime += dt;
+                if (_fpsTime >= 0.5f)
+                {
+                    _fps.text = $"{_fpsFrames / _fpsTime:0} FPS";
+                    _fpsFrames = 0;
+                    _fpsTime = 0f;
+                }
+            }
+            else if (_fps.text.Length > 0) _fps.text = "";
+
+            if (_tutorial.gameObject.activeSelf)
+            {
+                float bob = Mathf.Sin(Time.unscaledTime * 3f) * 8f;
+                _tutorial.anchoredPosition = new Vector2(-520f + bob, 60f);
+            }
+        }
+
+        private void SlowUpdate(GameSimulation sim, ViewDirector views)
+        {
+            _income.text = "+" + NumberFormat.MoneyShort(sim.Income.PerMinute) + " / min";
+            _clock.text = sim.Clock.Label;
+            bool day = sim.Clock.Daylight > 0.5f;
+            _clockIcon.sprite = Game.Sprites.Icon(day ? "sun" : "fog");
+
+            // Expedition (next continent).
+            int next = sim.NextContinent;
+            bool showExpedition = next >= 0 && sim.Network.Stations.Count >= 3;
+            _expedition.gameObject.SetActive(showExpedition);
+            if (showExpedition)
+            {
+                string continent = sim.World.Continents[next].Name;
+                if (!sim.ContinentRequirementMet(next))
+                {
+                    int need = sim.Exploration.StationsRequiredFor(next);
+                    _expeditionText.text = $"Expedition to {continent}\n<size=80%><color=#8496A2>Needs {need} stations ({sim.Network.Stations.Count}/{need})</color></size>";
+                    _expedition.Interactable = false;
+                }
+                else
+                {
+                    double c = sim.Exploration.ContinentCost(next);
+                    _expeditionText.text = $"Expedition to {continent}\n<size=80%><color=#E3B66C>{NumberFormat.Money(c)}</color></size>";
+                    _expedition.Interactable = sim.CanAfford(c) && views.CanAct;
+                }
+            }
+
+            _viewToggle.gameObject.SetActive(views.MapUnlocked);
+            if (_viewToggle.IconImage != null) _viewToggle.IconImage.sprite = Game.Sprites.Icon(views.Mode == ViewMode.Map ? "station" : "map");
+            _tutorial.gameObject.SetActive(!sim.TutorialDone && sim.Network.Stations.Count <= 1 && !Game.Ui.HasModal);
+
+            UpdateEvents(sim);
+            UpdateCard(sim, views);
+        }
+
+        private void UpdateEvents(GameSimulation sim)
+        {
+            IReadOnlyList<ActiveEvent> active = sim.Events.Active;
+            int signature = active.Count;
+            foreach (ActiveEvent e in active) signature = signature * 31 + e.DefinitionIndex * 7 + e.StationId;
+            if (signature != _eventSignature)
+            {
+                _eventSignature = signature;
+                for (int i = _eventsRow.childCount - 1; i >= 0; i--) Destroy(_eventsRow.GetChild(i).gameObject);
+                _eventChips.Clear();
+                foreach (ActiveEvent e in active)
+                {
+                    Color c = Conversions.Hex(e.Definition.color);
+                    Image chip = UiFactory.Image("Event", _eventsRow, Game.Sprites.Pill, UiTheme.Panel, true);
+                    chip.rectTransform.sizeDelta = new Vector2(360f, 56f);
+                    Image ring = UiFactory.Image("Ring", chip.rectTransform, Game.Sprites.Ring, c);
+                    ring.type = Image.Type.Filled;
+                    ring.fillMethod = Image.FillMethod.Radial360;
+                    ring.fillOrigin = (int)Image.Origin360.Top;
+                    ring.rectTransform.Place(new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(8f, 0f), new Vector2(44f, 44f));
+                    Image ic = UiFactory.Icon("Icon", ring.rectTransform, e.Definition.icon, 24f, c);
+                    ic.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(24f, 24f));
+                    string where = e.StationId >= 0 && e.StationId < sim.Network.Stations.Count ? " · " + sim.Network.Stations[e.StationId].Name : "";
+                    TextMeshProUGUI t = UiFactory.Text("Name", chip.rectTransform, e.Definition.name + where, 21f, FontWeight.Medium);
+                    t.rectTransform.Stretch(62f, 16f, 0f, 0f);
+                    _eventChips.Add((e, ring));
+                }
+            }
+            foreach ((ActiveEvent e, Image ring) in _eventChips) ring.fillAmount = 1f - e.Progress;
+        }
+
+        private void UpdateCard(GameSimulation sim, ViewDirector views)
+        {
+            int id = views.FocusStation;
+            bool show = id >= 0;
+            if (_card.gameObject.activeSelf != show) _card.gameObject.SetActive(show);
+            if (!show) return;
+            Station s = sim.Network.Stations[id];
+            if (id != _cardStation || views.Mode != _cardMode)
+            {
+                _cardStation = id;
+                _cardMode = views.Mode;
+                ThemeDefinition theme = sim.Data.Themes[s.ThemeIndex];
+                _cardTitle.text = s.Name;
+                _cardSubtitle.text = (theme.cityLabel ?? theme.name).ToUpperInvariant() + "  ·  " + sim.World.Continents[s.ContinentId].Name.ToUpperInvariant();
+                _cardSubtitle.color = Conversions.Hex(theme.color);
+                _cardStripe.color = Conversions.Hex(theme.color);
+                bool map = views.Mode == ViewMode.Map;
+                _cardSecondary.SetLabel(map ? "Enter" : "Map");
+                if (_cardSecondary.IconImage != null) _cardSecondary.IconImage.sprite = Game.Sprites.Icon(map ? "station" : "map");
+                _cardSecondary.gameObject.SetActive(map || views.MapUnlocked);
+                Tweens.To(0.96f, 1f, 0.3f, k => _card.localScale = new Vector3(k, k, 1f), Ease.OutBack, owner: _card);
+            }
+            _cardStats.text = $"{NumberFormat.Count(s.Waiting)} waiting   ·   {NumberFormat.MoneyShort(s.RevenueRate.PerMinute)}/min";
+        }
+    }
+}

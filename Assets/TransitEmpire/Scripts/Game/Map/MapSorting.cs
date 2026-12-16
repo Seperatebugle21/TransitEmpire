@@ -1,0 +1,24 @@
+namespace TransitEmpire.Game
+{
+    /// <summary>Sorting orders for every world-map renderer, back to front.</summary>
+    public static class MapSorting
+    {
+        public const int Backdrop = -100;
+        public const int Terrain = -50;
+        public const int Grain = -45;
+        public const int RouteCasing = 10;
+        public const int RouteCore = 11;
+        public const int RouteGlow = 12;
+        public const int Trains = 20;
+        public const int StationGlow = 28;
+        public const int Selection = 29;
+        public const int Stations = 30;
+        public const int Labels = 40;
+        public const int Fog = 60;
+        public const int ContinentLabels = 62;
+        public const int Clouds = 70;
+        public const int Motes = 72;
+        public const int NightTint = 80;
+        public const int Vignette = 90;
+    }
+}

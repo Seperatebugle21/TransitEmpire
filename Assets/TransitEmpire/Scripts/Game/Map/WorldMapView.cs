@@ -1,0 +1,241 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using TMPro;
+using TransitEmpire.Procedural;
+using TransitEmpire.Simulation;
+using UnityEngine;
+
+namespace TransitEmpire.Game
+{
+    /// <summary>
+    /// The world map: painted terrain, fog of war, routes, trains, stations and atmosphere.
+    /// Owns no game rules; it only mirrors <see cref="GameSimulation"/> state and reports taps.
+    /// The expensive terrain painting runs on a worker thread during the loading screen.
+    /// </summary>
+    public sealed class WorldMapView : MonoBehaviour
+    {
+        public event Action<int> StationTapped;
+        public event Action EmptyTapped;
+
+        public bool IsBuilt { get; private set; }
+        public bool IsShown { get; private set; }
+
+        private GameSimulation _sim;
+        private SpriteFactory _sprites;
+        private CameraController _cam;
+        private Transform _content;
+
+        private SpriteRenderer _terrain;
+        private FogLayer _fog;
+        private RouteLayer _routes;
+        private StationLayer _stations;
+        private TrainLayer _trains;
+        private AtmosphereLayer _atmosphere;
+        private readonly List<TextMeshPro> _continentLabels = new List<TextMeshPro>();
+
+        private int _syncedVersion = -1;
+        private bool _viewDirty = true;
+        private float _lastUpp;
+
+        public void Initialize(GameSimulation sim, SpriteFactory sprites, CameraController cam)
+        {
+            _sim = sim;
+            _sprites = sprites;
+            _cam = cam;
+            _content = new GameObject("World Map").transform;
+            _content.SetParent(transform, false);
+            _cam.ConfigureWorld(sim.World.Width, sim.World.Height);
+            _cam.MinSize = 55f;
+            _cam.Moved += () => _viewDirty = true;
+        }
+
+        /// <summary>Builds all map visuals; reports progress 0..1 for the loading screen.</summary>
+        public IEnumerator Build(Action<float> progress)
+        {
+            WorldMap world = _sim.World;
+            bool lowPower = Application.isMobilePlatform;
+            int terrainWidth = lowPower ? 2048 : 2560;
+
+            progress?.Invoke(0.05f);
+            byte[] rgba = null;
+            int texH = 0;
+            Task task = Task.Run(() =>
+            {
+                Procedural.Image img = TerrainRenderer.Render(world, terrainWidth);
+                texH = img.Height;
+                rgba = img.ToRgba32();
+            });
+            float fake = 0.05f;
+            while (!task.IsCompleted)
+            {
+                fake = Mathf.Min(0.7f, fake + Time.unscaledDeltaTime * 0.2f);
+                progress?.Invoke(fake);
+                yield return null;
+            }
+            if (task.Exception != null) throw task.Exception;
+
+            Texture2D tex = _sprites.ToTexture(rgba, terrainWidth, texH, "terrain", FilterMode.Trilinear, TextureWrapMode.Clamp, true);
+            Sprite terrainSprite = Sprite.Create(tex, new Rect(0, 0, terrainWidth, texH), Vector2.zero, terrainWidth / world.Width, 0, SpriteMeshType.FullRect);
+            _terrain = MapUtil.CreateSprite("Terrain", _content, terrainSprite, MapSorting.Terrain, Color.white);
+            progress?.Invoke(0.75f);
+            yield return null;
+
+            _atmosphere = new AtmosphereLayer(_content, _sprites, world, lowPower);
+            _routes = new RouteLayer(_content, _sprites);
+            _stations = new StationLayer(_content, _sprites, _sim.Data);
+            _trains = new TrainLayer(_content, _sprites);
+            _fog = new FogLayer(_content, _sprites, world, lowPower ? 384 : 512);
+            progress?.Invoke(0.8f);
+            yield return _fog.Build(_sim.Network.Stations, _sim.Exploration.IsUnlocked);
+            progress?.Invoke(0.95f);
+
+            BuildContinentLabels();
+            Sync();
+            IsBuilt = true;
+            progress?.Invoke(1f);
+        }
+
+        private void BuildContinentLabels()
+        {
+            foreach (Continent c in _sim.World.Continents)
+            {
+                TextMeshPro label = MapUtil.CreateLabel("Continent " + c.Name, _content, UiTheme.Condensed, MapSorting.ContinentLabels, 60f, UiTheme.Moonlight);
+                label.text = c.Name.ToUpperInvariant();
+                label.characterSpacing = 40f;
+                label.transform.position = new Vector3(c.Center.x, c.Center.y, 0f);
+                label.rectTransform.sizeDelta = new Vector2(1200f, 100f);
+                Material outlined = MapUtil.OutlinedMaterial(label.font);
+                if (outlined != null) label.fontSharedMaterial = outlined;
+                _continentLabels.Add(label);
+            }
+        }
+
+        public void Show(bool show)
+        {
+            IsShown = show;
+            _content.gameObject.SetActive(show);
+            if (show) _viewDirty = true;
+        }
+
+        /// <summary>Creates visuals for stations and routes added since the last sync.</summary>
+        public void Sync()
+        {
+            if (_routes == null) return;
+            _routes.Sync(_sim.Network);
+            _stations.Sync(_sim.Network);
+            _syncedVersion = _sim.Network.Version;
+            _viewDirty = true;
+        }
+
+        private void LateUpdate()
+        {
+            if (!IsBuilt || !IsShown) return;
+            if (_syncedVersion != _sim.Network.Version) Sync();
+
+            float upp = _cam.Size * 2f / Mathf.Max(1, Screen.height);
+            if (_viewDirty || !Mathf.Approximately(upp, _lastUpp))
+            {
+                _routes.UpdateWidths(upp);
+                UpdateContinentLabels();
+                _lastUpp = upp;
+            }
+            float night = 1f - _sim.Clock.Daylight;
+            _stations.UpdateView(_cam, _sim.Network.Stations, night);
+            _stations.Spin(Time.unscaledDeltaTime);
+            _trains.UpdateView(_cam, _sim);
+            _atmosphere.UpdateView(_cam, night, Time.deltaTime);
+            _viewDirty = false;
+        }
+
+        private void UpdateContinentLabels()
+        {
+            float zoomT = _cam.ZoomT;
+            float alpha = Mathf.InverseLerp(0.55f, 0.85f, zoomT) * 0.55f;
+            int next = _sim.NextContinent;
+            for (int i = 0; i < _continentLabels.Count; i++)
+            {
+                TextMeshPro label = _continentLabels[i];
+                bool known = _sim.Exploration.IsUnlocked(i) || i == next;
+                float a = known ? alpha : 0f;
+                label.enabled = a > 0.01f;
+                if (!label.enabled) continue;
+                label.alpha = _sim.Exploration.IsUnlocked(i) ? a : a * 0.55f;
+                // World-unit font sizing: keep the label a constant fraction of the screen.
+                float upp = _cam.Size * 2f / Mathf.Max(1, Screen.height);
+                label.transform.localScale = Vector3.one * (upp * 34f * MapUtil.ScreenScale / 6f);
+            }
+        }
+
+        // ------------------------------------------------------------------ interaction
+
+        public void HandleTap(Vector2 screen)
+        {
+            if (!IsBuilt || !IsShown) return;
+            int id = _stations.Pick(_cam, screen);
+            if (id >= 0) StationTapped?.Invoke(id);
+            else EmptyTapped?.Invoke();
+        }
+
+        public void Select(int stationId) => _stations?.Select(stationId);
+
+        public Vector2 StationPosition(int stationId) => _sim.Network.Stations[stationId].Position.ToWorld();
+
+        /// <summary>
+        /// Discovery sequence on the map: the camera glides to frame both cities, the new line
+        /// inks itself outwards, the city medallion pops in with pulses and the mist lifts.
+        /// </summary>
+        /// <summary>Creates the new city's visuals hidden, so nothing pops before the reveal.</summary>
+        public void PrepareDiscovery(DiscoveryResult result)
+        {
+            Sync();
+            _stations.SetHidden(result.StationId, true);
+            _routes.SetRouteVisible(result.RouteId, false);
+        }
+
+        public void PlayDiscovery(DiscoveryResult result, Action done)
+        {
+            PrepareDiscovery(result);
+            Station station = _sim.Network.Stations[result.StationId];
+            Vector2 target = station.Position.ToWorld();
+            Vector2 from = result.ConnectedToStationId >= 0 ? StationPosition(result.ConnectedToStationId) : target;
+            Vector2 mid = (target + from) * 0.5f;
+            float span = Mathf.Max(Vector2.Distance(target, from) * 0.75f, 160f);
+            if (result.NewContinent) span = Mathf.Max(span, 600f);
+
+            _cam.FocusOn(mid, span, 1.1f, Ease.InOutCubic, () =>
+            {
+                _fog.Refresh(this, _sim.Network.Stations, _sim.Exploration.IsUnlocked);
+                _routes.SetRouteVisible(result.RouteId, true);
+                Route route = result.RouteId >= 0 && result.RouteId < _sim.Network.Routes.Count ? _sim.Network.Routes[result.RouteId] : null;
+                bool fromA = route == null || route.A == result.ConnectedToStationId;
+                _routes.DrawIn(result.RouteId, fromA, result.NewContinent ? 1.8f : 1.1f, () =>
+                {
+                    _stations.PlayDiscovery(result.StationId);
+                    Game.Audio?.Play("discover");
+                    _cam.FocusOn(target, Mathf.Min(span, 220f), 0.9f, Ease.InOutCubic, done);
+                });
+            });
+        }
+
+        public void RefreshFog() => _fog?.Refresh(this, _sim.Network.Stations, _sim.Exploration.IsUnlocked, 0.01f);
+
+        /// <summary>Frames the whole explored network.</summary>
+        public void FrameNetwork(bool animated)
+        {
+            List<Station> stations = _sim.Network.Stations;
+            if (stations.Count == 0) return;
+            float minX = float.MaxValue, minY = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
+            foreach (Station s in stations)
+            {
+                minX = Mathf.Min(minX, s.Position.x); maxX = Mathf.Max(maxX, s.Position.x);
+                minY = Mathf.Min(minY, s.Position.y); maxY = Mathf.Max(maxY, s.Position.y);
+            }
+            var center = new Vector2((minX + maxX) * 0.5f, (minY + maxY) * 0.5f);
+            float size = Mathf.Max((maxY - minY) * 0.5f + 140f, ((maxX - minX) * 0.5f + 180f) / Mathf.Max(0.5f, _cam.Cam.aspect), 200f);
+            if (animated) _cam.FocusOn(center, size, 0.9f);
+            else _cam.SetView(center, size);
+        }
+    }
+}
