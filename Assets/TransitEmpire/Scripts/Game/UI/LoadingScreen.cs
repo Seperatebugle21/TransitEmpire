@@ -55,6 +55,18 @@ namespace TransitEmpire.Game
             if (status != null) _status.text = status.ToUpperInvariant();
         }
 
+        /// <summary>Replaces the status line with a readable error (kept on screen).</summary>
+        public void ShowError(string message)
+        {
+            _status.text = message;
+            _status.textWrappingMode = TextWrappingModes.Normal;
+            _status.characterSpacing = 0f;
+            _status.color = UiTheme.Negative;
+            _status.fontSize = 22f;
+            _status.rectTransform.sizeDelta = new Vector2(1500f, 220f);
+            _status.rectTransform.anchoredPosition = new Vector2(0f, -230f);
+        }
+
         public void Show()
         {
             _root.gameObject.SetActive(true);

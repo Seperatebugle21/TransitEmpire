@@ -122,8 +122,7 @@ namespace TransitEmpire.Game
             }
             catch (Exception e)
             {
-                Debug.LogException(e);
-                ui.Loading.SetProgress(0f, "Something went wrong while loading. Please restart.");
+                Fail(e);
                 yield break;
             }
 
@@ -150,16 +149,24 @@ namespace TransitEmpire.Game
 
             // 4. Station scene, UI and view director.
             ui.Loading.SetProgress(0.92f, "Lighting the lanterns");
-            StationSceneView scene = new GameObject("Station Scene View").AddComponent<StationSceneView>();
-            scene.transform.SetParent(transform, false);
-            Game.StationScene = scene;
-            scene.Initialize(sim, _sprites, ui.SceneRoot);
-            ui.CreateGameUi();
-            ui.Hud.SettingsPanel.NewWorldRequested += NewWorld;
+            try
+            {
+                StationSceneView scene = new GameObject("Station Scene View").AddComponent<StationSceneView>();
+                scene.transform.SetParent(transform, false);
+                Game.StationScene = scene;
+                scene.Initialize(sim, _sprites, ui.SceneRoot);
+                ui.CreateGameUi();
+                ui.Hud.SettingsPanel.NewWorldRequested += NewWorld;
 
-            ViewDirector views = gameObject.AddComponent<ViewDirector>();
-            Game.Views = views;
-            views.Begin();
+                ViewDirector views = gameObject.AddComponent<ViewDirector>();
+                Game.Views = views;
+                views.Begin();
+            }
+            catch (Exception e)
+            {
+                Fail(e);
+                yield break;
+            }
             yield return null;
 
             session.Paused = false;
@@ -167,6 +174,14 @@ namespace TransitEmpire.Game
             ui.Loading.Hide();
 
             if (offline.Earnings > 0) OfflinePopup.Show(offline.Earnings, offline.Seconds);
+        }
+
+        /// <summary>Shows a boot failure on the loading screen (with the cause) instead of hanging.</summary>
+        private static void Fail(Exception e)
+        {
+            Debug.LogException(e);
+            string where = e.StackTrace != null ? e.StackTrace.Split('\n')[0].Trim() : "";
+            Game.Ui.Loading.ShowError($"Something went wrong while loading.\n{e.GetType().Name}: {e.Message}\n{where}");
         }
 
         private static GameData LoadData()

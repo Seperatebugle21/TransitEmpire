@@ -141,11 +141,12 @@ namespace TransitEmpire.Game
             if (!string.IsNullOrEmpty(icon))
             {
                 Image ic = Icon("Icon", rt, icon, style == ButtonStyle.Icon ? 46f : 38f, text);
-                if (string.IsNullOrEmpty(label)) ic.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, ic.rectTransform.sizeDelta);
+                if (label == null) ic.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, ic.rectTransform.sizeDelta);
                 else ic.rectTransform.Place(new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(26f, 0f), ic.rectTransform.sizeDelta);
                 button.IconImage = ic;
             }
-            if (!string.IsNullOrEmpty(label))
+            // null = icon-only button; an empty string still gets a label that is filled in later.
+            if (label != null)
             {
                 TextMeshProUGUI t = Text("Label", rt, label, 30f, FontWeight.SemiBold, text, TextAlignmentOptions.Center);
                 t.rectTransform.Stretch(string.IsNullOrEmpty(icon) ? 20f : 70f, 20f, 0f, 0f);
