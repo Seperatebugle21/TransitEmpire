@@ -1,0 +1,155 @@
+# Builds an UNSIGNED iOS .ipa from the Unity project.
+#
+#   1. verify     - headless checks (simulation tests + type-check of all Unity code), no Unity licence needed
+#   2. unity-ios  - Unity (via GameCI, Linux) exports the Xcode project
+#   3. ipa        - macOS runner compiles the Xcode project without code signing and zips Payload/*.app
+#
+# Required repository secrets (Settings > Secrets and variables > Actions):
+#   UNITY_LICENSE   contents of your Unity .ulf licence file
+#   UNITY_EMAIL     Unity account e-mail
+#   UNITY_PASSWORD  Unity account password
+# See README.md ("Unsigned IPA via GitHub Actions") for how to obtain the licence file.
+#
+# The result (artifact "TransitEmpire-unsigned-ipa") is not signed: install it with a
+# re-signing tool such as AltStore/Sideloadly, or sign it yourself. It cannot go to the App Store as-is.
+
+name: iOS unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "Assets/**"
+      - "Packages/**"
+      - "ProjectSettings/**"
+      - ".github/workflows/ios-unsigned-ipa.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Headless verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Run Tools/Verify
+        run: ./Tools/Verify/verify.sh
+
+  unity-ios:
+    name: Unity → Xcode project
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+    steps:
+      - name: Check Unity credentials
+        run: |
+          if [ -z "$UNITY_LICENSE" ] || [ -z "$UNITY_EMAIL" ] || [ -z "$UNITY_PASSWORD" ]; then
+            echo "::error::Add the UNITY_LICENSE, UNITY_EMAIL and UNITY_PASSWORD repository secrets (see README)."
+            exit 1
+          fi
+
+      - name: Free disk space (Unity iOS image is large)
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          android: true
+          dotnet: false
+          haskell: true
+          large-packages: false
+          docker-images: false
+          swap-storage: false
+
+      - uses: actions/checkout@v4
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-iOS-${{ hashFiles('Packages/manifest.json', 'ProjectSettings/ProjectVersion.txt') }}-${{ hashFiles('Assets/**') }}
+          restore-keys: |
+            Library-iOS-${{ hashFiles('Packages/manifest.json', 'ProjectSettings/ProjectVersion.txt') }}-
+            Library-iOS-
+
+      - name: Build Xcode project
+        uses: game-ci/unity-builder@v4
+        with:
+          targetPlatform: iOS
+          buildName: TransitEmpire
+          # Runs the project setup (player settings, TMP essentials, URP, scene) and then builds.
+          buildMethod: TransitEmpire.EditorTools.ProjectSetup.BuildIosBatch
+
+      - name: Package Xcode project (tar keeps file permissions)
+        run: |
+          sudo chown -R "$(id -u):$(id -g)" build
+          ls build/iOS
+          tar -C build/iOS -czf xcode-project.tar.gz TransitEmpire
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-xcode-project
+          path: xcode-project.tar.gz
+          retention-days: 3
+          compression-level: 0
+
+  ipa:
+    name: Xcode → unsigned IPA
+    needs: unity-ios
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ios-xcode-project
+
+      - name: Unpack
+        run: tar -xzf xcode-project.tar.gz
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build without code signing
+        working-directory: TransitEmpire
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Unity-iPhone.xcodeproj \
+            -scheme Unity-iPhone \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath "$RUNNER_TEMP/derived" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build | tail -n 200
+
+      - name: Package IPA
+        run: |
+          app="$(find "$RUNNER_TEMP/derived/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' | head -n 1)"
+          if [ -z "$app" ]; then echo "::error::No .app produced"; exit 1; fi
+          echo "App bundle: $app"
+          mkdir -p Payload
+          cp -R "$app" Payload/
+          zip -qry TransitEmpire-unsigned.ipa Payload
+          ls -lh TransitEmpire-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TransitEmpire-unsigned-ipa
+          path: TransitEmpire-unsigned.ipa
+          retention-days: 14

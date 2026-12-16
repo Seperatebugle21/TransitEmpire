@@ -228,8 +228,17 @@ namespace TransitEmpire.EditorTools
         public static void BuildIosBatch()
         {
             RunSetup(false);
-            string output = Environment.GetEnvironmentVariable("TE_IOS_OUTPUT");
+            // GameCI passes -customBuildPath; a plain command line can use TE_IOS_OUTPUT.
+            string output = CommandLineValue("-customBuildPath") ?? Environment.GetEnvironmentVariable("TE_IOS_OUTPUT");
             BuildIos(string.IsNullOrEmpty(output) ? "Builds/iOS" : output);
+        }
+
+        private static string CommandLineValue(string name)
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            for (int i = 0; i < args.Length - 1; i++)
+                if (string.Equals(args[i], name, StringComparison.OrdinalIgnoreCase)) return args[i + 1];
+            return null;
         }
 
         private static void BuildIos(string path)
