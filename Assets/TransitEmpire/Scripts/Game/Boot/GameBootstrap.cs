@@ -92,39 +92,62 @@ namespace TransitEmpire.Game
             ui.Loading.SetProgress(0.02f, "Reading the timetables");
             yield return null;
 
-            // 1. Data and simulation.
+            // 1. Data and simulation. Building the atlas takes a moment, so it runs on a worker
+            //    thread while the loading screen keeps animating.
             GameData data;
-            GameSimulation sim;
-            OfflineReport offline = default;
+            SaveData save;
             try
             {
                 data = LoadData();
                 Game.Data = data;
-                SaveData save = SaveSystem.Load();
-                sim = null;
-                if (save != null)
-                {
-                    try
-                    {
-                        sim = GameSimulation.Load(data, save, DateTime.UtcNow, out offline, Environment.TickCount);
-                    }
-                    catch (Exception e)
-                    {
-                        Debug.LogError($"[TransitEmpire] Save could not be restored, starting a new world: {e}");
-                        sim = null;
-                    }
-                }
-                if (sim == null)
-                {
-                    int seed = (int)(DateTime.UtcNow.Ticks & 0x7FFFFFFF);
-                    sim = GameSimulation.NewGame(data, seed, DateTime.UtcNow, Environment.TickCount, Game.Settings.legacyPoints);
-                }
+                save = SaveSystem.Load();
             }
             catch (Exception e)
             {
                 Fail(e);
                 yield break;
             }
+
+            GameSimulation sim = null;
+            OfflineReport offline = default;
+            bool restoreFailed = false;
+            int salt = Environment.TickCount, legacy = Game.Settings.legacyPoints;
+            DateTime now = DateTime.UtcNow;
+            var build = System.Threading.Tasks.Task.Run(() =>
+            {
+                if (save != null)
+                {
+                    try
+                    {
+                        sim = GameSimulation.Load(data, save, now, out offline, salt);
+                    }
+                    catch (Exception e)
+                    {
+                        Debug.LogError($"[TransitEmpire] Save could not be restored, starting a new world: {e}");
+                        sim = null;
+                        restoreFailed = true;
+                    }
+                }
+                if (sim == null)
+                {
+                    int seed = (int)(now.Ticks & 0x7FFFFFFF);
+                    sim = GameSimulation.NewGame(data, seed, now, salt, legacy);
+                }
+            });
+            float shown = 0.02f;
+            while (!build.IsCompleted)
+            {
+                shown = Mathf.Min(0.09f, shown + Time.unscaledDeltaTime * 0.03f);
+                ui.Loading.SetProgress(shown, "Charting the atlas");
+                yield return null;
+            }
+            if (build.Exception != null)
+            {
+                Fail(build.Exception.InnerException ?? build.Exception);
+                yield break;
+            }
+            // Never let a fresh world silently overwrite progress that failed to load.
+            if (restoreFailed) SaveSystem.Quarantine();
 
             GameSession session = gameObject.AddComponent<GameSession>();
             Game.Session = session;

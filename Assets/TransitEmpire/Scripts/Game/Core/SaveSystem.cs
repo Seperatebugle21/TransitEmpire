@@ -50,6 +50,26 @@ namespace TransitEmpire.Game
             return null;
         }
 
+        /// <summary>
+        /// Keeps a copy of a save that could not be restored, before a fresh world overwrites it,
+        /// so progress can always be recovered (e.g. by a later update).
+        /// </summary>
+        public static void Quarantine()
+        {
+            string stamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
+            foreach (string path in new[] { SavePath, BackupPath })
+            {
+                try
+                {
+                    if (File.Exists(path)) File.Copy(path, path + ".rescued-" + stamp, true);
+                }
+                catch (Exception e)
+                {
+                    Debug.LogWarning($"[TransitEmpire] Could not keep a copy of {Path.GetFileName(path)}: {e.Message}");
+                }
+            }
+        }
+
         public static void Delete()
         {
             TryDelete(SavePath);

@@ -142,7 +142,9 @@ namespace TransitEmpire.Game
         {
             float now = Time.unscaledTime;
             float upp = cam.Size * 2f / Mathf.Max(1, Screen.height);
-            float quality = _lowPower ? 1.35f : 1f;
+            // Phones have ~3x retina pixels: tiles may be magnified up to 2x there, which halves the
+            // number of tiles (and paint time) per screen without a visible loss.
+            float quality = _lowPower ? 2f : 1.25f;
             // Finest level whose pixels are not larger than the screen's.
             int target = -1;
             for (int l = 0; l <= MaxLevel; l++)
@@ -150,7 +152,7 @@ namespace TransitEmpire.Game
                 if (TileKm(l) / TilePixels <= upp * quality) { target = l; break; }
                 if (l == MaxLevel) target = MaxLevel;
             }
-            if (upp > 1.9f) target = -1; // the base textures are sharp enough
+            if (upp > (_lowPower ? 1.4f : 1.9f)) target = -1; // the base textures are sharp enough
 
             PollJob(now);
 
