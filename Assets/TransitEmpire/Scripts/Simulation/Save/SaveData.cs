@@ -25,6 +25,8 @@ namespace TransitEmpire.Simulation
         public int day = 1;
         public double averageIncomePerSecond;
         public List<int> unlockedContinents = new List<int>();
+        /// <summary>Opened countries of the atlas (missing in older saves: home only).</summary>
+        public List<int> unlockedRegions = new List<int> { 0 };
         public List<string> usedNames = new List<string>();
         public List<SavedStation> stations = new List<SavedStation>();
         public List<SavedRoute> routes = new List<SavedRoute>();

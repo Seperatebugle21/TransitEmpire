@@ -83,9 +83,11 @@ namespace TransitEmpire.Simulation
         {
             Data = data;
             Seed = seed;
-            World = WorldGenerator.Generate(seed, data.Balance.world, data.Balance.continentNames);
+            World = AtlasGenerator.Generate(seed, data.Balance.world, data.Balance.atlas, data.Balance.continentNames);
             Clock = new GameClock(data.Balance.time);
             Upgrades = new UpgradeSystem(data);
+            Upgrades.StationPriceScale = st => World.WealthOf(st.ContinentId);
+            Upgrades.ForeignCountries = () => ForeignCountries;
             Events = new EventSystem(data);
             Modifiers = new Modifiers(Upgrades, Events);
             Passengers = new PassengerSystem(data, Network, Modifiers, Clock);
@@ -96,6 +98,7 @@ namespace TransitEmpire.Simulation
             ProgressionConfig prog = data.Balance.progression;
             CityLevels = new CityLevels(prog.cityLevels);
             Research = new ResearchSystem(data);
+            Research.ForeignCountries = () => ForeignCountries;
             Contracts = new ContractSystem(data, MathUtil.Hash(seed, sessionSalt, 77));
             Achievements = new AchievementSystem(data);
             Legacy = new LegacyBonus(prog.legacy);
@@ -160,6 +163,7 @@ namespace TransitEmpire.Simulation
             sim.CreatedUtc = ParseDate(save.createdUtc, nowUtc);
             sim.Clock.Restore(save.timeOfDay, save.day);
 
+            if (save.unlockedRegions != null) foreach (int r in save.unlockedRegions) sim.Exploration.MarkRegionUnlocked(r);
             foreach (int c in save.unlockedContinents) sim.Exploration.MarkUnlocked(c);
             sim.Exploration.MarkUnlocked(0);
             foreach (string name in save.usedNames) sim.Cities.MarkUsed(name);
@@ -263,6 +267,8 @@ namespace TransitEmpire.Simulation
                 },
             };
             save.unlockedContinents.AddRange(Exploration.UnlockedContinents);
+            save.unlockedRegions = new List<int>(Exploration.UnlockedRegions);
+            save.unlockedRegions.Sort();
             save.usedNames.AddRange(Cities.UsedNames);
             foreach (Station s in Network.Stations)
             {
@@ -562,6 +568,7 @@ namespace TransitEmpire.Simulation
                 case Metrics.TotalEarned: return TotalEarned;
                 case Metrics.IncomePerMinute: return Income.PerMinute;
                 case Metrics.Continents: return Exploration.UnlockedCount;
+                case Metrics.Regions: return Exploration.UnlockedRegionCount;
                 case Metrics.MaxCityLevel:
                 {
                     int best = 0;
@@ -604,6 +611,7 @@ namespace TransitEmpire.Simulation
             double fare = Pricing.BaseFare(Data.Balance.economy, g.TripKm);
             fare *= type.fareMultiplier * g.FareMultiplier;
             fare *= Data.Themes[origin.ThemeIndex].fareMultiplier;
+            fare *= World.WealthOf(origin.ContinentId);
             if (g.CrossesOcean) fare *= Data.Balance.economy.overseasFareMultiplier;
             fare = Modifiers.Evaluate(Stats.Fare, destination, (float)fare);
             if (g.IsVip) fare = Modifiers.Evaluate(Stats.VipFare, destination, (float)fare);
@@ -655,6 +663,35 @@ namespace TransitEmpire.Simulation
             return true;
         }
 
+        // ------------------------------------------------------------------ countries
+
+        /// <summary>The next country of the atlas that can be opened, or -1.</summary>
+        public int NextRegion => Exploration.NextLockedRegion;
+
+        public double RegionCost(int regionId) => Exploration.RegionCost(regionId);
+
+        public int StationsRequiredForRegion(int regionId) => Exploration.StationsRequiredForRegion(regionId);
+
+        /// <summary>A new country needs every continent of the open countries reached and enough stations.</summary>
+        public bool RegionRequirementMet(int regionId) =>
+            regionId > 0 && Exploration.AllOpenRegionsExplored && Network.Stations.Count >= Exploration.StationsRequiredForRegion(regionId);
+
+        public bool TryOpenRegion(int regionId, out DiscoveryResult result)
+        {
+            result = default;
+            if (regionId != NextRegion || !RegionRequirementMet(regionId)) return false;
+            double cost = RegionCost(regionId);
+            if (!CanAfford(cost)) return false;
+            if (!Exploration.TryOpenRegion(Seed, regionId, out result)) return false;
+            TrySpend(cost);
+            result.Cost = cost;
+            AfterNetworkChange();
+            Research.PickNextIfIdle();
+            Contracts.OnDiscovery(this);
+            CityDiscovered?.Invoke(result);
+            return true;
+        }
+
         private void AfterNetworkChange()
         {
             Network.RecomputeRouting();
@@ -664,8 +701,12 @@ namespace TransitEmpire.Simulation
             while (_knownLevels.Count < Network.Stations.Count) _knownLevels.Add(CityLevels.Level(Network.Stations[_knownLevels.Count]));
         }
 
-        /// <summary>Whether an upgrade's research requirement is met.</summary>
-        public bool UpgradeUnlocked(UpgradeDefinition def) => def != null && Research.IsDone(def.requires);
+        /// <summary>Foreign countries open (the home country does not count).</summary>
+        public int ForeignCountries => Math.Max(0, Exploration.UnlockedRegionCount - 1);
+
+        /// <summary>Whether an upgrade's research and country requirements are met.</summary>
+        public bool UpgradeUnlocked(UpgradeDefinition def) =>
+            def != null && Research.IsDone(def.requires) && ForeignCountries >= def.requiresRegions;
 
         // ------------------------------------------------------------------ landmarks
 

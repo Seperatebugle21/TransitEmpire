@@ -24,6 +24,7 @@ Shader "TransitEmpire/Sprite"
             #include "UnityCG.cginc"
 
             sampler2D _MainTex;
+            float4 _MainTex_ST;
             fixed4 _Color;
 
             struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; fixed4 color : COLOR; };
@@ -33,7 +34,7 @@ Shader "TransitEmpire/Sprite"
             {
                 v2f o;
                 o.pos = UnityObjectToClipPos(v.vertex);
-                o.uv = v.uv;
+                o.uv = TRANSFORM_TEX(v.uv, _MainTex); // tiling for line textures (dashes, rails)
                 o.color = v.color * _Color;
                 return o;
             }

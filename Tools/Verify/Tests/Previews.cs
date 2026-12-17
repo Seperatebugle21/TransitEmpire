@@ -27,13 +27,63 @@ namespace TransitEmpire.Verify
             Console.WriteLine($"world+network: {sw.ElapsedMilliseconds} ms");
 
             sw.Restart();
-            Image terrain = TerrainRenderer.Render(w, 2560);
+            Region homeRegion = w.Regions[0];
+            Image terrain = TerrainRenderer.Render(w, homeRegion.MinX, homeRegion.MinY, homeRegion.MaxX - homeRegion.MinX, homeRegion.MaxY - homeRegion.MinY, 2560);
             Console.WriteLine($"terrain {terrain.Width}x{terrain.Height}: {sw.ElapsedMilliseconds} ms");
             PngWriter.Save(terrain, Path.Combine(OutDir, "terrain.png"));
 
             MapMock(sim, terrain);
+            DetailTiles(sim);
+            AtlasOverview(sim);
             Dioramas(d);
             IconSheet(d);
+        }
+
+        /// <summary>Close-up detail tiles around the first city at five zoom levels, plus a 2×2 seam check.</summary>
+        private static void DetailTiles(GameSimulation sim)
+        {
+            var ctx = new TerrainContext(sim.World);
+            var towns = new System.Collections.Generic.List<TownSpot>();
+            foreach (Station s in sim.Network.Stations)
+                towns.Add(new TownSpot { Position = s.Position, Level = 4 + s.Id % 6, Seed = s.Id * 7919, Angle = s.Id * 0.7f });
+            Vec2 c = sim.Network.Stations[0].Position;
+            float[] sizes = { 400f, 100f, 25f, 6f, 1.6f };
+            const int px = 256;
+            var sheet = new Image(px * sizes.Length + 8 * (sizes.Length - 1), px * 2 + 8);
+            var sw = Stopwatch.StartNew();
+            for (int i = 0; i < sizes.Length; i++)
+            {
+                Image tile = TerrainRenderer.RenderTile(ctx, c.x - sizes[i] * 0.5f, c.y - sizes[i] * 0.5f, sizes[i], px, towns);
+                sheet.Draw(tile, i * (px + 8), px + 8);
+            }
+            Console.WriteLine($"detail tiles: {sw.ElapsedMilliseconds / sizes.Length} ms per 256px tile");
+            // Seam check: four neighbouring 3 km tiles next to the city, drawn edge to edge.
+            for (int k = 0; k < 4; k++)
+            {
+                int tx = k % 2, ty = k / 2;
+                Image tile = TerrainRenderer.RenderTile(ctx, c.x - 3f + tx * 3f, c.y - 3f + ty * 3f, 3f, px / 2, towns);
+                sheet.Draw(tile, tx * (px / 2), ty * (px / 2));
+            }
+            PngWriter.Save(sheet, Path.Combine(OutDir, "detail_tiles.png"));
+        }
+
+        /// <summary>The whole atlas at a glance with only the home country open (as a new player sees it).</summary>
+        private static void AtlasOverview(GameSimulation sim)
+        {
+            WorldMap w = sim.World;
+            var sw = Stopwatch.StartNew();
+            Image atlas = TerrainRenderer.Render(w, 1600);
+            var fogRenderer = new FogRenderer(w, 1000);
+            Image fog = fogRenderer.Render(sim.Network.Stations, id => sim.Exploration.IsUnlocked(id), r => r <= 1);
+            for (int y = 0; y < atlas.Height; y++)
+                for (int x = 0; x < atlas.Width; x++)
+                {
+                    float wx = w.MinX + (x + 0.5f) * w.Width / atlas.Width, wy = w.MinY + (y + 0.5f) * w.Height / atlas.Height;
+                    Rgba f = fog.Sample((wx - fogRenderer.X0) / fogRenderer.SpanX, (wy - fogRenderer.Y0) / fogRenderer.SpanY);
+                    atlas.Pixels[y * atlas.Width + x] = Rgba.Over(atlas.Pixels[y * atlas.Width + x], f);
+                }
+            Console.WriteLine($"atlas overview: {sw.ElapsedMilliseconds} ms");
+            PngWriter.Save(atlas, Path.Combine(OutDir, "atlas.png"));
         }
 
         private static void MapMock(GameSimulation sim, Image terrain)
@@ -41,7 +91,7 @@ namespace TransitEmpire.Verify
             WorldMap w = sim.World;
             // Crop around the network, as the camera would frame it.
             Continent home = w.Continents[0];
-            float kmPerPx = w.Width / terrain.Width;
+            float kmPerPx = (w.Regions[0].MaxX - w.Regions[0].MinX) / terrain.Width;
             float cx = 0, cy = 0;
             foreach (Station s in sim.Network.Stations) { cx += s.Position.x; cy += s.Position.y; }
             cx /= sim.Network.Stations.Count; cy /= sim.Network.Stations.Count;
@@ -53,11 +103,13 @@ namespace TransitEmpire.Verify
                     view.Pixels[y * vw + x] = terrain.GetClamped(x + ox, y + oy);
 
             // Fog of war.
-            var fog = new FogRenderer(w).Render(sim.Network.Stations, id => sim.Exploration.IsUnlocked(id));
+            var fogRenderer = new FogRenderer(w, 1792);
+            var fog = fogRenderer.Render(sim.Network.Stations, id => sim.Exploration.IsUnlocked(id), sim.Exploration.IsRegionUnlocked);
             for (int y = 0; y < vh; y++)
                 for (int x = 0; x < vw; x++)
                 {
-                    Rgba f = fog.Sample((x + ox) / (float)terrain.Width, (y + oy) / (float)terrain.Height);
+                    float wx = (x + ox + 0.5f) * kmPerPx, wy = (y + oy + 0.5f) * kmPerPx;
+                    Rgba f = fog.Sample((wx - fogRenderer.X0) / fogRenderer.SpanX, (wy - fogRenderer.Y0) / fogRenderer.SpanY);
                     view.Pixels[y * vw + x] = Rgba.Over(view.Pixels[y * vw + x], f);
                 }
 
@@ -97,14 +149,17 @@ namespace TransitEmpire.Verify
 
         private static void Dioramas(GameData d)
         {
-            string[] themes = { "industrial", "coastal", "cultural", "capital" };
-            SiteFeature[] feats = { SiteFeature.River | SiteFeature.Mountain, SiteFeature.Coastal, SiteFeature.Forest | SiteFeature.River, SiteFeature.Plains };
+            string[] themes = { "industrial", "coastal", "cultural", "capital", "rural", "technology" };
+            SiteFeature[] feats = { SiteFeature.River | SiteFeature.Mountain, SiteFeature.Coastal, SiteFeature.Forest | SiteFeature.River, SiteFeature.Plains, SiteFeature.Plains, SiteFeature.Coastal };
+            int[] arch = { DioramaRenderer.ArchIron, DioramaRenderer.ArchCanopy, DioramaRenderer.ArchGothic, DioramaRenderer.ArchGlass, DioramaRenderer.ArchHalt, DioramaRenderer.ArchGlass };
+            int[] levels = { 3, 6, 5, 10, 1, 9 };
+            int[] styles = { 0, 1, 2, 3, 0, 4 };
             int w = 1600, h = 600;
             var sheet = new Image(w, h * themes.Length);
             for (int i = 0; i < themes.Length; i++)
             {
                 var sw = Stopwatch.StartNew();
-                DioramaLayers l = DioramaRenderer.Render(themes[i], feats[i], 2, 1000 + i, w, h);
+                DioramaLayers l = DioramaRenderer.Render(themes[i], feats[i], 2, 1000 + i, w, h, levels[i], styles[i], arch[i]);
                 var frame = new Image(w, h);
                 frame.Draw(l.Sky, 0, 0);
                 frame.Draw(l.Far, 0, 0);

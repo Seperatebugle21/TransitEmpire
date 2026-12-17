@@ -150,16 +150,18 @@ namespace TransitEmpire.Game
             int seed = MathUtil.Hash(_sim.Seed, 0x5CE7E, station.Id);
             SiteFeature features = station.Features;
             int token = ++_buildToken;
-            StartCoroutine(Build(token, theme, features, platforms, seed));
+            int level = _sim.CityLevels.Level(station);
+            int style = _sim.World.RegionOfContinent(station.ContinentId)?.Style ?? 0;
+            StartCoroutine(Build(token, theme, features, platforms, seed, level, style));
         }
 
-        private IEnumerator Build(int token, string theme, SiteFeature features, int platforms, int seed)
+        private IEnumerator Build(int token, string theme, SiteFeature features, int platforms, int seed, int level, int style)
         {
             DioramaLayers layers = null;
             byte[][] bytes = null;
             Task task = Task.Run(() =>
             {
-                layers = DioramaRenderer.Render(theme, features, platforms, seed, (int)ImageWidth, (int)ImageHeight);
+                layers = DioramaRenderer.Render(theme, features, platforms, seed, (int)ImageWidth, (int)ImageHeight, level, style);
                 PImage[] all = { layers.Sky, layers.Far, layers.Mid, layers.City, layers.Shed, layers.Platform };
                 bytes = new byte[all.Length][];
                 for (int i = 0; i < all.Length; i++) bytes[i] = all[i].ToRgba32();
@@ -215,7 +217,7 @@ namespace TransitEmpire.Game
                 if (i == 2)
                 {
                     // Drifting mist band between the landscape and the city.
-                    Texture2D mistTex = _sprites.ToTexture(AtmosphereTextures.MistTile(128, 11), "scene_mist", FilterMode.Bilinear, TextureWrapMode.Repeat);
+                    Texture2D mistTex = _sprites.ToTexture(AtmosphereTextures.MistBand(256, 96, 11), "scene_mist", FilterMode.Bilinear, TextureWrapMode.Repeat);
                     _layerTextures.Add(mistTex);
                     RectTransform mrt = UiFactory.Rect("Mist", _root);
                     mrt.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -StageHeight * 0.08f), new Vector2(StageWidth, StageHeight * 0.45f));

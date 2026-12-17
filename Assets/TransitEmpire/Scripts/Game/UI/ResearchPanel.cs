@@ -27,7 +27,11 @@ namespace TransitEmpire.Game
         private int _shownCompleted = -1;
         private int _shownCurrent = -2;
 
-        private static readonly string[] Eras = { "Era I · Steam gives way", "Era II · The busy years", "Era III · Wires and comfort", "Era IV · Speed", "Era V · The far future" };
+        private static readonly string[] Eras =
+        {
+            "Era I · Steam gives way", "Era II · The busy years", "Era III · Wires and comfort", "Era IV · Speed", "Era V · The far future",
+            "Era VI · Across borders", "Era VII · The great cities", "Era VIII · One world railway",
+        };
 
         public static ResearchPanel Create(Transform host)
         {
@@ -134,6 +138,8 @@ namespace TransitEmpire.Game
                 var needs = new List<string>();
                 foreach (string req in def.requires)
                     if (!research.IsDone(req)) needs.Add(sim.Data.ResearchNode(req)?.name ?? req);
+                if (!research.RegionsMet(index))
+                    needs.Add(def.requiresRegions == 1 ? "a foreign country" : def.requiresRegions + " foreign countries");
                 row.State.text = "Needs " + string.Join(", ", needs);
             }
             return row;

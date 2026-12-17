@@ -199,7 +199,7 @@ namespace TransitEmpire.Game
         {
             Image panel = UiFactory.Panel("Context Card", _root);
             _card = (RectTransform)panel.transform.parent;
-            _card.Place(new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(28f, 28f), new Vector2(620f, 200f));
+            _card.Place(new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(28f, 28f), new Vector2(620f, 248f));
             _cardStripe = UiFactory.Image("Stripe", _card, Game.Sprites.Pill, UiTheme.Accent);
             _cardStripe.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(26f, -28f), new Vector2(6f, 66f));
             _cardTitle = UiFactory.Text("Title", _card, "", 44f, FontWeight.Bold);
@@ -207,12 +207,14 @@ namespace TransitEmpire.Game
             _cardSubtitle = UiFactory.Caption("Subtitle", _card, "", 19f);
             _cardSubtitle.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(50f, -70f), new Vector2(540f, 28f));
             _cardStats = UiFactory.Text("Stats", _card, "", 22f, FontWeight.Medium, UiTheme.TextSecondary);
-            _cardStats.rectTransform.Place(new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(50f, 30f), new Vector2(300f, 34f));
+            _cardStats.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(50f, -104f), new Vector2(540f, 34f));
+            _cardStats.textWrappingMode = TextWrappingModes.NoWrap;
+            _cardStats.overflowMode = TextOverflowModes.Ellipsis;
             _cardPrimary = UiFactory.Button("Primary", _card, "Manage", "upgrade", ButtonStyle.Secondary, OnCardPrimary);
-            ((RectTransform)_cardPrimary.transform).Place(new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-20f, 20f), new Vector2(230f, 76f));
+            ((RectTransform)_cardPrimary.transform).Place(new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-20f, 18f), new Vector2(250f, 76f));
             _cardPrimary.Label.fontSize = 26f;
             _cardSecondary = UiFactory.Button("Secondary", _card, "Enter", "station", ButtonStyle.Ghost, OnCardSecondary);
-            ((RectTransform)_cardSecondary.transform).Place(new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-262f, 20f), new Vector2(190f, 76f));
+            ((RectTransform)_cardSecondary.transform).Place(new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-282f, 18f), new Vector2(200f, 76f));
             _cardSecondary.Label.fontSize = 26f;
         }
 
@@ -288,11 +290,13 @@ namespace TransitEmpire.Game
             bool day = sim.Clock.Daylight > 0.5f;
             _clockIcon.sprite = Game.Sprites.Icon(day ? "sun" : "fog");
 
-            // Expedition (next continent).
+            // Expedition (next continent), then voyages to new countries once every continent is reached.
             int next = sim.NextContinent;
-            bool showExpedition = next >= 0 && sim.Network.Stations.Count >= 3;
+            int region = sim.NextRegion;
+            bool voyage = next < 0 && region > 0;
+            bool showExpedition = (next >= 0 || voyage) && sim.Network.Stations.Count >= 3;
             _expedition.gameObject.SetActive(showExpedition);
-            if (showExpedition)
+            if (showExpedition && !voyage)
             {
                 string continent = sim.World.Continents[next].Name;
                 if (!sim.ContinentRequirementMet(next))
@@ -305,6 +309,22 @@ namespace TransitEmpire.Game
                 {
                     double c = sim.Exploration.ContinentCost(next);
                     _expeditionText.text = $"Expedition to {continent}\n<size=80%><color=#E3B66C>{NumberFormat.Money(c)}</color></size>";
+                    _expedition.Interactable = sim.CanAfford(c) && views.CanAct;
+                }
+            }
+            else if (showExpedition)
+            {
+                string country = sim.World.Regions[region].Name;
+                if (!sim.RegionRequirementMet(region))
+                {
+                    int need = sim.StationsRequiredForRegion(region);
+                    _expeditionText.text = $"Voyage to {country}\n<size=80%><color=#8496A2>Needs {need} stations ({sim.Network.Stations.Count}/{need})</color></size>";
+                    _expedition.Interactable = false;
+                }
+                else
+                {
+                    double c = sim.RegionCost(region);
+                    _expeditionText.text = $"Voyage to {country}\n<size=80%><color=#E3B66C>{NumberFormat.Money(c)}</color></size>";
                     _expedition.Interactable = sim.CanAfford(c) && views.CanAct;
                 }
             }

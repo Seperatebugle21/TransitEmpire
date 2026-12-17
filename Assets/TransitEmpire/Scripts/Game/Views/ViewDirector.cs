@@ -139,7 +139,7 @@ namespace TransitEmpire.Game
             FocusStation = id;
             Game.Map.Select(id);
             Game.Audio?.Play("open");
-            Game.Camera.FocusOn(Game.Map.StationPosition(id), Game.Camera.MinSize, 0.75f, Ease.InCubic);
+            Game.Camera.FocusOn(Game.Map.StationPosition(id), Mathf.Max(Game.Camera.MinSize, 30f), 0.75f, Ease.InCubic);
             Tweens.To(0f, 1f, 0.01f, _ => { }, Ease.Linear, () =>
             {
                 ShowScene(id, true);
@@ -162,7 +162,7 @@ namespace TransitEmpire.Game
             int from = Mathf.Max(0, FocusStation);
             Game.Map.Show(true);
             Game.Map.Select(from);
-            Game.Camera.SetView(Game.Map.StationPosition(from), Game.Camera.MinSize);
+            Game.Camera.SetView(Game.Map.StationPosition(from), Mathf.Max(Game.Camera.MinSize, 30f));
             ShowScene(from, false);
             Mode = ViewMode.Map;
             Game.Audio?.Play("close");
@@ -198,7 +198,18 @@ namespace TransitEmpire.Game
             if (Transitioning) return;
             GameSimulation sim = Game.Sim;
             int next = sim.NextContinent;
-            if (next < 0 || !sim.TryOpenContinent(next, out DiscoveryResult result)) return;
+            DiscoveryResult result;
+            if (next >= 0)
+            {
+                if (!sim.TryOpenContinent(next, out result)) return;
+            }
+            else
+            {
+                int region = sim.NextRegion;
+                if (region <= 0 || !sim.TryOpenRegion(region, out result)) return;
+                Game.Ui.Toasts.Show("globe", "A new country: " + sim.World.Regions[region].Name,
+                    "The mist lifts over new land. Prices and fares here are " + sim.World.Regions[region].Wealth.ToString("0.#") + "× higher.", UiTheme.Accent, 7f);
+            }
             PlayDiscovery(result);
         }
 

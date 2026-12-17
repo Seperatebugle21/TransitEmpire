@@ -304,5 +304,50 @@
     "metric": "landmarks",
     "target": 10,
     "reward": 150000
+  },
+  {
+    "id": "abroad",
+    "name": "Across the Water",
+    "description": "Open your first foreign country.",
+    "icon": "globe",
+    "metric": "regions",
+    "target": 2,
+    "reward": 20000000000.0
+  },
+  {
+    "id": "four_flags",
+    "name": "Four Flags",
+    "description": "Run trains in four countries.",
+    "icon": "flag",
+    "metric": "regions",
+    "target": 4,
+    "reward": 600000000000.0
+  },
+  {
+    "id": "half_atlas",
+    "name": "Half the Atlas",
+    "description": "Open eight countries.",
+    "icon": "map",
+    "metric": "regions",
+    "target": 8,
+    "reward": 40000000000000.0
+  },
+  {
+    "id": "whole_atlas",
+    "name": "The Whole Atlas",
+    "description": "Open every country of the atlas.",
+    "icon": "crown",
+    "metric": "regions",
+    "target": 15,
+    "reward": 1e+16
+  },
+  {
+    "id": "stations_150",
+    "name": "Grand Network",
+    "description": "Run 150 stations.",
+    "icon": "station",
+    "metric": "stations",
+    "target": 150,
+    "reward": 10000000000000.0
   }
 ]

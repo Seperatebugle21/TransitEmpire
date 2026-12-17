@@ -83,5 +83,25 @@ namespace TransitEmpire.Simulation
             }
             return sum / norm;
         }
+
+        /// <summary>
+        /// Ridged noise whose creases are rounded by <paramref name="softness"/> (0 = identical to
+        /// <see cref="Ridged"/>). Seen up close, sharp creases read as folds in paper; rounded ones as hills.
+        /// </summary>
+        public float RidgedSoft(float x, float y, int octaves, float softness)
+        {
+            if (softness <= 0f) return Ridged(x, y, octaves);
+            float sum = 0f, amp = 0.5f, freq = 1f, norm = 0f, k2 = softness * softness;
+            for (int i = 0; i < octaves; i++)
+            {
+                float s = Sample(x * freq + i * 31.7f, y * freq + i * 11.3f);
+                float n = 1f - ((float)Math.Sqrt(s * s + k2) - softness);
+                sum += n * n * amp;
+                norm += amp;
+                amp *= 0.5f;
+                freq *= 2.1f;
+            }
+            return sum / norm;
+        }
     }
 }

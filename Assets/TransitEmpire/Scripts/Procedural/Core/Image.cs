@@ -87,6 +87,25 @@ namespace TransitEmpire.Procedural
         }
 
         /// <summary>Encodes as tightly packed RGBA32 bytes, bottom row first (Unity's layout).</summary>
+        /// <summary>Opaque images (terrain) as RGB24: three quarters of the memory of RGBA32.</summary>
+        public byte[] ToRgb24()
+        {
+            var bytes = new byte[Width * Height * 3];
+            Parallel.For(0, Height, y =>
+            {
+                int row = y * Width;
+                for (int x = 0; x < Width; x++)
+                {
+                    Rgba c = Pixels[row + x];
+                    int o = (row + x) * 3;
+                    bytes[o] = Rgba.ToByte(c.r);
+                    bytes[o + 1] = Rgba.ToByte(c.g);
+                    bytes[o + 2] = Rgba.ToByte(c.b);
+                }
+            });
+            return bytes;
+        }
+
         public byte[] ToRgba32()
         {
             var bytes = new byte[Width * Height * 4];

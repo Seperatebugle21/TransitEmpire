@@ -96,8 +96,12 @@ namespace TransitEmpire.Game
                 {
                     _shownLocked = true;
                     _shownLevel = -1;
-                    string need = sim.Data.ResearchNode(_def.requires)?.name ?? _def.requires;
-                    _effect.text = "Research " + need + " to unlock";
+                    if (!sim.Research.IsDone(_def.requires))
+                    {
+                        string need = sim.Data.ResearchNode(_def.requires)?.name ?? _def.requires;
+                        _effect.text = "Research " + need + " to unlock";
+                    }
+                    else _effect.text = _def.requiresRegions == 1 ? "Opens with your first foreign country" : $"Opens with {_def.requiresRegions} foreign countries";
                     _effect.color = UiTheme.TextMuted;
                     _level.text = "LOCKED";
                     _buy.gameObject.SetActive(false);
@@ -129,10 +133,12 @@ namespace TransitEmpire.Game
             if (level != _shownLevel)
             {
                 _shownLevel = level;
-                _level.text = _def.IsLandmark ? (maxed ? "BUILT" : "LANDMARK") : (maxed ? "MAX" : $"LV {level} / {_def.maxLevel}");
-                int lit = _def.maxLevel <= _pips.Length ? level : Mathf.RoundToInt((float)level / _def.maxLevel * _pips.Length);
+                int max = sim.Upgrades.MaxLevel(_def);
+                _level.text = _def.IsLandmark ? (maxed ? "BUILT" : "LANDMARK") : (maxed ? "MAX" : $"LV {level} / {max}");
+                int lit = max <= _pips.Length ? level : Mathf.RoundToInt((float)level / max * _pips.Length);
                 for (int i = 0; i < _pips.Length; i++) _pips[i].color = i < lit ? UiTheme.Accent : new Color(1f, 1f, 1f, 0.12f);
-                _effect.text = maxed ? (_def.IsLandmark ? NextEffect() : "Fully upgraded") : NextEffect();
+                _effect.text = maxed ? (_def.IsLandmark ? NextEffect() : _def.extraLevelsPerRegion > 0 && max < _def.LevelCap
+                    ? "Max for now · each new country adds levels" : "Fully upgraded") : NextEffect();
             }
             _buy.gameObject.SetActive(!maxed);
             if (!maxed)

@@ -18,18 +18,20 @@ namespace TransitEmpire.Verify
             RepoRoot = FindRepoRoot();
             string mode = args.Length > 0 ? args[0] : "tests";
             int failures = 0;
-            if (mode == "tests" || mode == "all") failures += RunTests();
+            if (mode == "tests" || mode == "all") failures += RunTests(args.Length > 1 ? args[1] : null);
             if (mode == "balance" || mode == "all") BalanceReport.Run();
             if (mode == "previews" || mode == "all") Previews.Run();
             return failures == 0 ? 0 : 1;
         }
 
-        private static int RunTests()
+        private static int RunTests(string filter)
         {
             var tests = new List<(string, Action)>();
             SimulationTests.Register(tests);
             ArtTests.Register(tests);
             ProgressionTests.Register(tests);
+            AtlasTests.Register(tests);
+            if (!string.IsNullOrEmpty(filter)) tests.RemoveAll(t => t.Item1.IndexOf(filter, StringComparison.OrdinalIgnoreCase) < 0);
             int failed = 0;
             foreach ((string name, Action test) in tests)
             {

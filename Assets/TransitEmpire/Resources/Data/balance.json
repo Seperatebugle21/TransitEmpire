@@ -232,5 +232,37 @@
         8
       ]
     }
+  },
+  "atlas": {
+    "columns": 5,
+    "rows": 3,
+    "homeColumn": 2,
+    "homeRow": 1,
+    "regionNames": [
+      "The Old Kingdoms",
+      "Velmora",
+      "Ashgrave Marches",
+      "Kesterland",
+      "The Pale Reaches",
+      "Orvanne",
+      "Hollowmere",
+      "Saltmarch Union",
+      "Draventhal",
+      "Isles of Quell",
+      "Morrowgate",
+      "Cindervale",
+      "The Wintering Coast",
+      "Lanternfall",
+      "Ebonreach",
+      "Gloamshire"
+    ],
+    "baseCost": 25000000000.0,
+    "costGrowth": 3.6,
+    "cityCostFactor": 4,
+    "stationsRequired": 60,
+    "stationsPerRegion": 25,
+    "wealthPerRegion": 0.6,
+    "temperaturePerRow": 0.13,
+    "continentCostPerRegion": 2.2
   }
 }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace TransitEmpire.Simulation
@@ -16,6 +17,9 @@ namespace TransitEmpire.Simulation
             _data = data;
             _globalLevels = new int[data.Upgrades.Count];
         }
+
+        /// <summary>Extra price factor for a station's own upgrades (the wealth of its country).</summary>
+        public Func<Station, float> StationPriceScale;
 
         public int[] CreateStationLevels() => new int[_data.Upgrades.Count];
 
@@ -42,11 +46,21 @@ namespace TransitEmpire.Simulation
         {
             float themeMultiplier = 1f;
             if (def.ParsedScope == UpgradeScope.Station && station != null)
+            {
                 themeMultiplier = _data.Themes[station.ThemeIndex].upgradeCostMultiplier;
+                if (StationPriceScale != null) themeMultiplier *= StationPriceScale(station);
+            }
             return Pricing.UpgradeCost(def, GetLevel(def, station), themeMultiplier);
         }
 
-        public bool IsMaxed(UpgradeDefinition def, Station station) => GetLevel(def, station) >= def.maxLevel;
+        /// <summary>Number of foreign countries open (each adds levels to upgrades that allow it).</summary>
+        public Func<int> ForeignCountries;
+
+        /// <summary>The current level ceiling: base levels plus those unlocked by opened countries.</summary>
+        public int MaxLevel(UpgradeDefinition def) =>
+            Math.Min(def.LevelCap, def.maxLevel + def.extraLevelsPerRegion * Math.Max(0, ForeignCountries?.Invoke() ?? 0));
+
+        public bool IsMaxed(UpgradeDefinition def, Station station) => GetLevel(def, station) >= MaxLevel(def);
 
         /// <summary>
         /// Accumulates upgrade effects on <paramref name="stat"/> for a station (or globally when
@@ -95,7 +109,7 @@ namespace TransitEmpire.Simulation
             {
                 int index = _data.UpgradeIndex(kv.Key);
                 if (index >= 0 && _data.Upgrades[index].ParsedScope != UpgradeScope.Station)
-                    _globalLevels[index] = System.Math.Min(kv.Value, _data.Upgrades[index].maxLevel);
+                    _globalLevels[index] = System.Math.Min(kv.Value, _data.Upgrades[index].LevelCap);
             }
         }
     }

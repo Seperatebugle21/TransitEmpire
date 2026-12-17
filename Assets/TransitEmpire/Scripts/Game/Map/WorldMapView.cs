@@ -27,7 +27,7 @@ namespace TransitEmpire.Game
         private CameraController _cam;
         private Transform _content;
 
-        private SpriteRenderer _terrain;
+        private TerrainLayer _terrain;
         private FogLayer _fog;
         private RouteLayer _routes;
         private StationLayer _stations;
@@ -39,6 +39,13 @@ namespace TransitEmpire.Game
         /// <summary>The weather currently shown over the map (for the HUD).</summary>
         public WeatherSample CurrentWeather => _weather != null ? _weather.Current : default;
         private readonly List<TextMeshPro> _continentLabels = new List<TextMeshPro>();
+        private readonly List<TextMeshPro> _regionLabels = new List<TextMeshPro>();
+        private int _openRegionCount = -1;
+        private float _townCheck;
+        private readonly List<int> _townLevels = new List<int>();
+
+        /// <summary>The deepest zoom: a few km across, enough to see streets and individual rails.</summary>
+        public const float DeepestZoom = 2.4f;
 
         private int _syncedVersion = -1;
         private bool _viewDirty = true;
@@ -51,8 +58,8 @@ namespace TransitEmpire.Game
             _cam = cam;
             _content = new GameObject("World Map").transform;
             _content.SetParent(transform, false);
-            _cam.ConfigureWorld(sim.World.Width, sim.World.Height);
-            _cam.MinSize = 55f;
+            ConfigureCamera();
+            _cam.MinSize = DeepestZoom;
             _cam.Moved += () => _viewDirty = true;
         }
 
@@ -64,42 +71,35 @@ namespace TransitEmpire.Game
             int terrainWidth = lowPower ? 2048 : 2560;
 
             progress?.Invoke(0.05f);
-            byte[] rgba = null;
-            int texH = 0;
-            Task task = Task.Run(() =>
+            _terrain = new TerrainLayer(_content, _sprites, world, lowPower);
+            _terrain.SetOpenTest(_sim.Exploration.IsPointInUnlockedRegion);
+            var open = new List<int>(_sim.Exploration.UnlockedRegions);
+            open.Sort();
+            for (int i = 0; i < open.Count; i++)
             {
-                Procedural.Image img = TerrainRenderer.Render(world, terrainWidth);
-                texH = img.Height;
-                rgba = img.ToRgba32();
-            });
-            float fake = 0.05f;
-            while (!task.IsCompleted)
-            {
-                fake = Mathf.Min(0.7f, fake + Time.unscaledDeltaTime * 0.2f);
-                progress?.Invoke(fake);
-                yield return null;
+                int index = i;
+                yield return _terrain.PaintRegion(open[i], f => progress?.Invoke(0.05f + 0.7f * (index + f) / open.Count));
             }
-            if (task.Exception != null) throw task.Exception;
-
-            Texture2D tex = _sprites.ToTexture(rgba, terrainWidth, texH, "terrain", FilterMode.Trilinear, TextureWrapMode.Clamp, true);
-            Sprite terrainSprite = Sprite.Create(tex, new Rect(0, 0, terrainWidth, texH), Vector2.zero, terrainWidth / world.Width, 0, SpriteMeshType.FullRect);
-            _terrain = MapUtil.CreateSprite("Terrain", _content, terrainSprite, MapSorting.Terrain, Color.white);
             progress?.Invoke(0.75f);
             yield return null;
 
             _atmosphere = new AtmosphereLayer(_content, _sprites, world, lowPower);
             _water = new WaterLayer(_content, _sprites, world);
-            yield return _water.Build(_sprites, world, lowPower ? 512 : 768);
+            foreach (int r in open) yield return _water.Build(_sprites, world, lowPower ? 512 : 768, r);
             _weather = new WeatherLayer(_content, _sprites, lowPower);
             _routes = new RouteLayer(_content, _sprites);
             _stations = new StationLayer(_content, _sprites, _sim.Data);
             _trains = new TrainLayer(_content, _sprites);
-            _fog = new FogLayer(_content, _sprites, world, lowPower ? 384 : 512);
+            _fog = new FogLayer(_content, _sprites, world, lowPower ? 1280 : 1792);
             progress?.Invoke(0.8f);
-            yield return _fog.Build(_sim.Network.Stations, _sim.Exploration.IsUnlocked);
+            yield return _fog.Build(_sim.Network.Stations, _sim.Exploration.IsUnlocked, _sim.Exploration.IsRegionUnlocked);
             progress?.Invoke(0.95f);
 
             BuildContinentLabels();
+            BuildRegionLabels();
+            _openRegionCount = _sim.Exploration.UnlockedRegionCount;
+            _atmosphere.Area = _cam.Bounds;
+            UpdateTowns(true);
             Sync();
             IsBuilt = true;
             progress?.Invoke(1f);
@@ -118,6 +118,84 @@ namespace TransitEmpire.Game
                 if (outlined != null) label.fontSharedMaterial = outlined;
                 _continentLabels.Add(label);
             }
+        }
+
+        private void BuildRegionLabels()
+        {
+            foreach (Region r in _sim.World.Regions)
+            {
+                TextMeshPro label = MapUtil.CreateLabel("Country " + r.Name, _content, UiTheme.Condensed, MapSorting.RegionLabels, 60f, UiTheme.Moonlight);
+                label.text = r.Name.ToUpperInvariant();
+                label.characterSpacing = 70f;
+                label.transform.position = new Vector3(r.Center.x, r.MaxY - (r.MaxY - r.MinY) * 0.08f, 0f);
+                label.rectTransform.sizeDelta = new Vector2(1800f, 100f);
+                Material outlined = MapUtil.OutlinedMaterial(label.font);
+                if (outlined != null) label.fontSharedMaterial = outlined;
+                label.enabled = false;
+                _regionLabels.Add(label);
+            }
+        }
+
+        /// <summary>Limits the camera to the opened countries.</summary>
+        private void ConfigureCamera()
+        {
+            var rects = new List<Rect>();
+            foreach (Region r in _sim.World.Regions)
+                if (_sim.Exploration.IsRegionUnlocked(r.Id)) rects.Add(Rect.MinMaxRect(r.MinX, r.MinY, r.MaxX, r.MaxY));
+            if (rects.Count == 0) rects.Add(new Rect(0, 0, _sim.World.Width, _sim.World.Height));
+            _cam.ConfigureRegions(rects);
+        }
+
+        /// <summary>Cities painted into the close-up terrain (rebuilt when cities appear or grow).</summary>
+        private void UpdateTowns(bool force)
+        {
+            List<Station> stations = _sim.Network.Stations;
+            bool changed = force || _townLevels.Count != stations.Count;
+            if (!changed)
+                for (int i = 0; i < stations.Count; i++)
+                    if (_townLevels[i] != _sim.CityLevels.Level(stations[i])) { changed = true; break; }
+            if (!changed) return;
+            _townLevels.Clear();
+            var towns = new TownSpot[stations.Count];
+            for (int i = 0; i < stations.Count; i++)
+            {
+                int level = _sim.CityLevels.Level(stations[i]);
+                _townLevels.Add(level);
+                towns[i] = new TownSpot
+                {
+                    Position = stations[i].Position,
+                    Level = level,
+                    Seed = MathUtil.Hash(_sim.Seed, stations[i].Id, 0x70),
+                    Angle = MainLineAngle(stations[i]),
+                };
+            }
+            _terrain.SetTowns(towns);
+        }
+
+        /// <summary>Direction of the station's first line where it leaves town (the yard is laid along it).</summary>
+        private float MainLineAngle(Station s)
+        {
+            if (s.RouteIds.Count == 0) return (MathUtil.Hash(_sim.Seed, s.Id) & 1023) / 1023f * Mathf.PI;
+            Route r = _sim.Network.Routes[s.RouteIds[0]];
+            if (r.Path.Count < 2) return 0f;
+            int k = Mathf.Min(2, r.Path.Count - 1);
+            Vec2 a = r.A == s.Id ? r.Path[0] : r.Path[r.Path.Count - 1];
+            Vec2 b = r.A == s.Id ? r.Path[k] : r.Path[r.Path.Count - 1 - k];
+            return Mathf.Atan2(b.y - a.y, b.x - a.x);
+        }
+
+        /// <summary>A new country opened: paint it, open the camera and lift the mist.</summary>
+        private void OnRegionsChanged()
+        {
+            _openRegionCount = _sim.Exploration.UnlockedRegionCount;
+            ConfigureCamera();
+            _atmosphere.Area = _cam.Bounds;
+            foreach (int r in _sim.Exploration.UnlockedRegions)
+            {
+                if (!_terrain.IsRegionPainted(r)) StartCoroutine(_terrain.PaintRegion(r));
+                StartCoroutine(_water.Build(_sprites, _sim.World, Application.isMobilePlatform ? 512 : 768, r));
+            }
+            RefreshFog();
         }
 
         public void Show(bool show)
@@ -141,12 +219,21 @@ namespace TransitEmpire.Game
         {
             if (!IsBuilt || !IsShown) return;
             if (_syncedVersion != _sim.Network.Version) Sync();
+            if (_openRegionCount != _sim.Exploration.UnlockedRegionCount) OnRegionsChanged();
+            _townCheck -= Time.unscaledDeltaTime;
+            if (_townCheck <= 0f)
+            {
+                _townCheck = 1f;
+                UpdateTowns(false);
+            }
+            _terrain.UpdateView(_cam);
 
             float upp = _cam.Size * 2f / Mathf.Max(1, Screen.height);
             if (_viewDirty || !Mathf.Approximately(upp, _lastUpp))
             {
-                _routes.UpdateWidths(upp);
+                _routes.UpdateWidths(upp, _cam.DeepZoomT, _cam.VisibleRect());
                 UpdateContinentLabels();
+                UpdateRegionLabels();
                 _lastUpp = upp;
             }
             float night = 1f - _sim.Clock.Daylight;
@@ -167,7 +254,7 @@ namespace TransitEmpire.Game
             for (int i = 0; i < _continentLabels.Count; i++)
             {
                 TextMeshPro label = _continentLabels[i];
-                bool known = _sim.Exploration.IsUnlocked(i) || i == next;
+                bool known = (_sim.Exploration.IsUnlocked(i) || i == next) && _sim.Exploration.IsRegionUnlocked(_sim.World.Continents[i].RegionId);
                 float a = known ? alpha : 0f;
                 label.enabled = a > 0.01f;
                 if (!label.enabled) continue;
@@ -175,6 +262,25 @@ namespace TransitEmpire.Game
                 // World-unit font sizing: keep the label a constant fraction of the screen.
                 float upp = _cam.Size * 2f / Mathf.Max(1, Screen.height);
                 label.transform.localScale = Vector3.one * (upp * 34f * MapUtil.ScreenScale / 6f);
+            }
+        }
+
+        private void UpdateRegionLabels()
+        {
+            // Country names appear when the camera rises above the continents.
+            float alpha = Mathf.InverseLerp(0.82f, 1f, _cam.ZoomT) * 0.7f + Mathf.InverseLerp(2600f, 5000f, _cam.Size) * 0.3f;
+            int next = _sim.NextRegion;
+            float upp = _cam.Size * 2f / Mathf.Max(1, Screen.height);
+            for (int i = 0; i < _regionLabels.Count; i++)
+            {
+                TextMeshPro label = _regionLabels[i];
+                bool open = _sim.Exploration.IsRegionUnlocked(i);
+                float a = open ? alpha : (i == next ? alpha * 0.5f : 0f);
+                label.enabled = a > 0.01f && _sim.World.Regions.Count > 1;
+                if (!label.enabled) continue;
+                label.alpha = a;
+                label.text = open || i != next ? _sim.World.Regions[i].Name.ToUpperInvariant() : "? " + _sim.World.Regions[i].Name.ToUpperInvariant() + " ?";
+                label.transform.localScale = Vector3.one * (upp * 44f * MapUtil.ScreenScale / 6f);
             }
         }
 
@@ -213,10 +319,16 @@ namespace TransitEmpire.Game
             Vector2 mid = (target + from) * 0.5f;
             float span = Mathf.Max(Vector2.Distance(target, from) * 0.75f, 160f);
             if (result.NewContinent) span = Mathf.Max(span, 600f);
+            if (result.NewRegion)
+            {
+                // Open the camera and paint the new country before flying there.
+                OnRegionsChanged();
+                span = Mathf.Max(span, Vector2.Distance(target, from) * 0.6f, 1400f);
+            }
 
             _cam.FocusOn(mid, span, 1.1f, Ease.InOutCubic, () =>
             {
-                _fog.Refresh(this, _sim.Network.Stations, _sim.Exploration.IsUnlocked);
+                _fog.Refresh(this, _sim.Network.Stations, _sim.Exploration.IsUnlocked, _sim.Exploration.IsRegionUnlocked);
                 _routes.SetRouteVisible(result.RouteId, true);
                 Route route = result.RouteId >= 0 && result.RouteId < _sim.Network.Routes.Count ? _sim.Network.Routes[result.RouteId] : null;
                 bool fromA = route == null || route.A == result.ConnectedToStationId;
@@ -229,7 +341,9 @@ namespace TransitEmpire.Game
             });
         }
 
-        public void RefreshFog() => _fog?.Refresh(this, _sim.Network.Stations, _sim.Exploration.IsUnlocked, 0.01f);
+        public void RefreshFog() => _fog?.Refresh(this, _sim.Network.Stations, _sim.Exploration.IsUnlocked, _sim.Exploration.IsRegionUnlocked, 0.01f);
+
+        private void OnDestroy() => _terrain?.Dispose();
 
         /// <summary>Frames the whole explored network.</summary>
         public void FrameNetwork(bool animated)

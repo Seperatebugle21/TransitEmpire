@@ -19,7 +19,36 @@ namespace TransitEmpire.Simulation
         public EventScheduleConfig events = new EventScheduleConfig();
         public TimeConfig time = new TimeConfig();
         public ProgressionConfig progression = new ProgressionConfig();
+        public AtlasConfig atlas = new AtlasConfig();
         public List<string> continentNames = new List<string>();
+    }
+
+    /// <summary>
+    /// The atlas: a grid of region-sized countries around the home country. Changing the layout
+    /// changes which countries exist in existing saves (the home country never changes).
+    /// </summary>
+    [Serializable]
+    public class AtlasConfig
+    {
+        public int columns = 5;
+        public int rows = 3;
+        public int homeColumn = 2;
+        public int homeRow = 1;
+        public List<string> regionNames = new List<string>();
+        /// <summary>Price of opening country #1; each further country costs costGrowth× more.</summary>
+        public double baseCost = 2.5e10;
+        public float costGrowth = 3.6f;
+        /// <summary>Lower bound: the price is at least this many next-city discoveries.</summary>
+        public float cityCostFactor = 4f;
+        /// <summary>Stations needed before country #1, and the extra per further country.</summary>
+        public int stationsRequired = 60;
+        public int stationsPerRegion = 25;
+        /// <summary>Wealth of country n = 1 + wealthPerRegion × n (fares and local upgrade prices).</summary>
+        public float wealthPerRegion = 0.6f;
+        /// <summary>Climate shift per row away from the home row (north colder, south warmer).</summary>
+        public float temperaturePerRow = 0.13f;
+        /// <summary>Continent cost multiplier per country (applied on top of the classic formula).</summary>
+        public float continentCostPerRegion = 2.2f;
     }
 
     [Serializable]
@@ -221,6 +250,12 @@ namespace TransitEmpire.Simulation
         /// <summary>"landmark" for one-off city buildings that take a landmark slot.</summary>
         public string category;
         public bool IsLandmark => category == "landmark";
+        /// <summary>Foreign countries that must be open before this upgrade appears (late game).</summary>
+        public int requiresRegions;
+        /// <summary>Extra levels unlocked by every foreign country opened (prices keep climbing).</summary>
+        public int extraLevelsPerRegion;
+        /// <summary>Highest level any save can hold (all countries open).</summary>
+        public int LevelCap => maxLevel + extraLevelsPerRegion * 16;
         public List<UpgradeEffectDefinition> effects = new List<UpgradeEffectDefinition>();
 
         [NonSerialized] public UpgradeScope ParsedScope;
@@ -426,6 +461,8 @@ namespace TransitEmpire.Simulation
         public string trainModel;
         /// <summary>Unlocks freight on every line.</summary>
         public bool unlocksFreight;
+        /// <summary>Foreign countries that must be open before this node can be researched.</summary>
+        public int requiresRegions;
     }
 
     [Serializable]
@@ -460,5 +497,6 @@ namespace TransitEmpire.Simulation
         public const string Legacy = "legacy";
         public const string Decisions = "decisions";
         public const string Landmarks = "landmarks";
+        public const string Regions = "regions";
     }
 }

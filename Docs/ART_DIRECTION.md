@@ -17,6 +17,12 @@ The brief: sad, quiet colours and a painterly, non-cartoonish finish, in the spi
 - **Weight in motion.** Trains rock in proportion to their speed, travellers bob only while walking, steam rises fast and then slows and spreads.
 - **Weather is a world property.** `WeatherModel` is a pure function of seed, place and time, so the same storm crosses the same city on every device and needs no saving.
 
+## Close up and far away
+
+Detail only appears when the camera is close enough to see it: field patterns once a field spans several pixels, crowns down to single trees, ridge creases rounded so mountains don't read as folded paper, gentler relief light close up. Cities are perimeter blocks with gabled roofs lit from the upper left, cast shadows, courtyards, parks and a station yard laid along the main line. Rails are a single centred track (ballast, four sleepers per repeat, two moonlit rails) so trains sit on them. Light sprites fade to zero at every border and the station mist band fades top and bottom, so nothing shows a hard edge.
+
+Station halls come in five types, chosen from theme, city level and seed. The distant skyline is drawn in the far layer with haze, sparse warm windows and red warning lights on the tallest towers; each country has its own silhouettes.
+
 ## Typography
 
 Barlow and Barlow Condensed (OFL). Small uppercase captions with wide letter spacing serve as section labels, with Medium or SemiBold for values. Numbers use thousands separators and compact suffixes (`€12.4k`).

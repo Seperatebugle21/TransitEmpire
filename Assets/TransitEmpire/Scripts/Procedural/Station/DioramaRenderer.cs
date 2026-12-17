@@ -29,6 +29,8 @@ namespace TransitEmpire.Procedural
         public Vec2[] Windows = Array.Empty<Vec2>();
         /// <summary>Normalised position of the moon in the sky layer.</summary>
         public Vec2 Moon;
+        /// <summary>Which station hall was drawn (see DioramaRenderer.Arch*).</summary>
+        public int Architecture;
     }
 
     /// <summary>
@@ -46,19 +48,29 @@ namespace TransitEmpire.Procedural
         private static readonly Rgba ShedColor = Rgba.Hex("#070B10");
         private static readonly Rgba Haze = Rgba.Hex("#3A5163");
 
-        public static DioramaLayers Render(string theme, SiteFeature features, int platforms, int seed, int width = 2048, int height = 768)
+        /// <summary>Station hall architectures.</summary>
+        public const int ArchIron = 0, ArchCanopy = 1, ArchGothic = 2, ArchHalt = 3, ArchGlass = 4, ArchCount = 5;
+
+        /// <param name="level">City level: the distant skyline grows with it.</param>
+        /// <param name="style">Country style (0 = home): shapes of the distant city.</param>
+        /// <param name="architecture">Station hall type, or -1 to choose from theme, level and seed.</param>
+        public static DioramaLayers Render(string theme, SiteFeature features, int platforms, int seed, int width = 2048, int height = 768,
+            int level = 2, int style = 0, int architecture = -1)
         {
             var rng = new Rng(seed);
             var lamps = new List<Vec2>();
             var windows = new List<Vec2>();
+            if (architecture < 0) architecture = ChooseArchitecture(theme, level, style, seed);
             var layers = new DioramaLayers
             {
                 Sky = RenderSky(width, height, rng, out Vec2 moon),
                 Far = RenderFar(width, height, features, new Rng(MathUtil.Hash(seed, 1))),
                 Mid = RenderMid(width, height, features, new Rng(MathUtil.Hash(seed, 2))),
                 City = RenderCity(width, height, theme, features, new Rng(MathUtil.Hash(seed, 3)), windows),
-                Shed = RenderShed(width, height, new Rng(MathUtil.Hash(seed, 4)), lamps),
+                Shed = RenderShed(width, height, new Rng(MathUtil.Hash(seed, 4)), lamps, architecture),
             };
+            PaintSkyline(layers.Far, width, height, level, style, theme, new Rng(MathUtil.Hash(seed, 5)));
+            layers.Architecture = architecture;
             layers.Moon = new Vec2(moon.x / width, moon.y / height);
             layers.Windows = new Vec2[windows.Count];
             for (int i = 0; i < windows.Count; i++) layers.Windows[i] = new Vec2(windows[i].x / width, windows[i].y / height);
@@ -396,14 +408,297 @@ namespace TransitEmpire.Procedural
             }
         }
 
+        // ------------------------------------------------------------------ distant skyline
+
+        /// <summary>
+        /// A hazy city on the horizon behind the station's own street: bigger cities have taller,
+        /// denser skylines; each country builds in its own style. Drawn into the (tileable) far layer.
+        /// </summary>
+        private static void PaintSkyline(Image far, int w, int h, int level, int style, string theme, Rng rng)
+        {
+            if (theme == "rural" || theme == "frontier") level -= 3;
+            if (level < 1) return;
+            var p = new Painter(far);
+            var lights = new Image(w, h);
+            var lp = new Painter(lights);
+            float ground = h * 0.3f;
+            float maxH = h * Math.Min(0.36f, 0.05f + level * 0.024f);
+            Rgba c = Rgba.Lerp(FarColor, Haze, 0.3f);
+            int count = Math.Min(70, 8 + level * 4);
+            float center = w * rng.Range(0.35f, 0.65f), spread = w * Math.Min(0.42f, 0.14f + level * 0.025f);
+            for (int i = 0; i < count; i++)
+            {
+                float x = center + (rng.NextFloat() + rng.NextFloat() - 1f) * spread;
+                if (x < 80f || x > w - 80f) continue;
+                float falloff = 1f - Math.Abs(x - center) / (spread * 1.1f);
+                float bh = maxH * rng.Range(0.25f, 1f) * (0.35f + 0.65f * Math.Max(0f, falloff));
+                float bw = rng.Range(16f, 38f);
+                Rgba bc = Rgba.Lerp(c, Haze, rng.Range(0f, 0.25f));
+                SkylineBuilding(p, lp, style, x, ground, bw, bh, bc, rng);
+            }
+            Blur.Gaussian(lights, 2f);
+            far.Draw(lights, 0, 0, BlendMode.Add, 0.8f);
+        }
+
+        private static void SkylineBuilding(Painter p, Painter lp, int style, float x, float ground, float bw, float bh, Rgba c, Rng rng)
+        {
+            float top = ground + bh;
+            switch (style)
+            {
+                case 1: // northern: steep gables and spires
+                    p.Rect(x - bw * 0.5f, ground, x + bw * 0.5f, top, c);
+                    p.Triangle(x - bw * 0.55f, top, x + bw * 0.55f, top, x, top + bw * 0.9f, c);
+                    if (rng.Chance(0.15f)) p.Triangle(x - 5f, top, x + 5f, top, x, top + bh * 0.8f, c);
+                    break;
+                case 2: // southern: flat roofs, domes and slender towers
+                    p.Rect(x - bw * 0.5f, ground, x + bw * 0.5f, top, c);
+                    if (rng.Chance(0.25f)) p.Circle(x, top, bw * 0.45f, c);
+                    if (rng.Chance(0.12f)) { p.Rect(x + bw * 0.4f, ground, x + bw * 0.4f + 6f, top + bh * 0.6f, c); p.Circle(x + bw * 0.4f + 3f, top + bh * 0.6f, 5f, c); }
+                    break;
+                case 3: // eastern: tiered roofs
+                    {
+                        int tiers = 1 + rng.Range(0, 4);
+                        float y = ground, tw = bw;
+                        for (int t = 0; t < tiers; t++)
+                        {
+                            float th = bh / tiers;
+                            p.Rect(x - tw * 0.4f, y, x + tw * 0.4f, y + th, c);
+                            p.Polygon(new[] { new Vec2(x - tw * 0.7f, y + th), new Vec2(x + tw * 0.7f, y + th), new Vec2(x + tw * 0.45f, y + th + 8f), new Vec2(x - tw * 0.45f, y + th + 8f) }, c);
+                            y += th + 6f;
+                            tw *= 0.82f;
+                        }
+                    }
+                    break;
+                case 4: // modern: glass towers with setbacks and antennas
+                    p.Rect(x - bw * 0.5f, ground, x + bw * 0.5f, top, c);
+                    p.Rect(x - bw * 0.35f, top, x + bw * 0.35f, top + bh * 0.15f, c);
+                    if (rng.Chance(0.4f)) p.Line(x, top + bh * 0.15f, x, top + bh * 0.3f, 2f, c);
+                    for (float wy = ground + 6f; wy < top - 4f; wy += 9f)
+                        if (rng.Chance(0.35f)) lp.Rect(x - bw * 0.4f, wy, x + bw * 0.4f, wy + 2f, Rgba.Lerp(Palette.Moonlight, Palette.Lantern, 0.3f).WithAlpha(0.35f));
+                    break;
+                case 5: // canal city: narrow stepped gables
+                    p.Rect(x - bw * 0.3f, ground, x + bw * 0.3f, top, c);
+                    for (int s = 0; s < 3; s++) p.Rect(x - bw * (0.3f - s * 0.08f), top + s * 6f, x + bw * (0.3f - s * 0.08f), top + s * 6f + 6f, c);
+                    break;
+                default: // home: towers, a few spires and domes
+                    p.Rect(x - bw * 0.5f, ground, x + bw * 0.5f, top, c);
+                    if (rng.Chance(0.12f)) p.Triangle(x - bw * 0.3f, top, x + bw * 0.3f, top, x, top + bh * 0.5f, c);
+                    else if (rng.Chance(0.08f)) p.Circle(x, top, bw * 0.4f, c);
+                    break;
+            }
+            // Sparse warm windows and the odd red warning light on tall towers.
+            for (float wy = ground + 8f; wy < top - 6f; wy += 11f)
+                for (float wx = x - bw * 0.4f; wx < x + bw * 0.4f - 3f; wx += 8f)
+                    if (rng.Chance(0.08f)) lp.Rect(wx, wy, wx + 3f, wy + 4f, Palette.Lantern.WithAlpha(rng.Range(0.3f, 0.7f)));
+            if (bh > 140f && rng.Chance(0.5f)) lp.Glow(x, top + 4f, 7f, Palette.Ember, 0.9f);
+        }
+
         // ------------------------------------------------------------------ station shed & platforms
 
-        private static Image RenderShed(int w, int h, Rng rng, List<Vec2> lamps)
+        private static int ChooseArchitecture(string theme, int level, int style, int seed)
+        {
+            int roll = (MathUtil.Hash(seed, 0xA4C) & 0x7fffffff) % 100;
+            if ((theme == "rural" || theme == "frontier") && level < 5) return roll < 75 ? ArchHalt : ArchIron;
+            if (theme == "technology" || style == 4) return roll < 55 ? ArchGlass : ArchCanopy;
+            if (theme == "cultural" || theme == "capital") return roll < 50 ? ArchGothic : (roll < 80 ? ArchIron : ArchGlass);
+            if (level >= 8) return roll < 40 ? ArchGlass : (roll < 70 ? ArchGothic : ArchIron);
+            return roll < 45 ? ArchIron : (roll < 65 ? ArchGothic : (roll < 85 ? ArchCanopy : ArchGlass));
+        }
+
+        private static Image RenderShed(int w, int h, Rng rng, List<Vec2> lamps, int architecture)
         {
             var img = new Image(w, h);
             var p = new Painter(img);
             var lights = new Image(w, h);
             var lp = new Painter(lights);
+            switch (architecture)
+            {
+                case ArchCanopy: ShedCanopy(p, lp, w, h, rng, lamps); break;
+                case ArchGothic: ShedGothic(p, lp, w, h, rng, lamps); break;
+                case ArchHalt: ShedHalt(p, lp, w, h, rng, lamps); break;
+                case ArchGlass: ShedGlass(p, lp, w, h, rng, lamps); break;
+                default: ShedIron(p, lp, w, h, rng, lamps); break;
+            }
+            Blur.Gaussian(lights, 4f);
+            img.Draw(lights, 0, 0, BlendMode.Add, 1f);
+            return img;
+        }
+
+        private static void Lamp(Painter p, Painter lp, float x, float y, List<Vec2> lamps, Rgba color, float glow = 60f)
+        {
+            p.Circle(x, y + 1f, 6f, ShedColor);
+            lp.Glow(x, y, glow, color, 0.55f);
+            lp.Circle(x, y, 4f, color);
+            lamps.Add(new Vec2(x, y));
+        }
+
+        private static void Clock(Painter p, Painter lp, float x, float y, float r)
+        {
+            p.Circle(x, y, r * 1.25f, ShedColor);
+            p.Circle(x, y, r, Rgba.Lerp(Palette.Moonlight, Palette.Lantern, 0.3f).WithAlpha(0.85f));
+            p.Line(x, y, x, y + r * 0.7f, 3f, ShedColor);
+            p.Line(x, y, x + r * 0.5f, y - r * 0.2f, 3f, ShedColor);
+            lp.Glow(x, y, r * 3f, Palette.Moonlight, 0.3f);
+        }
+
+        /// <summary>Modern platform canopies: butterfly roofs on Y-shaped columns, cool strip lights.</summary>
+        private static void ShedCanopy(Painter p, Painter lp, int w, int h, Rng rng, List<Vec2> lamps)
+        {
+            float baseY = h * 0.2f, roofY = h * 0.5f, x0 = w * rng.Range(0.08f, 0.16f), x1 = w * rng.Range(0.72f, 0.86f);
+            Rgba cool = Rgba.Lerp(Palette.Moonlight, Palette.Lantern, 0.15f);
+            // Butterfly roof: two slabs dipping to a central gutter.
+            float mid = (x0 + x1) * 0.5f;
+            p.Polygon(new[] { new Vec2(x0, roofY + 34f), new Vec2(mid, roofY + 4f), new Vec2(mid, roofY + 18f), new Vec2(x0, roofY + 50f) }, ShedColor);
+            p.Polygon(new[] { new Vec2(mid, roofY + 4f), new Vec2(x1, roofY + 34f), new Vec2(x1, roofY + 50f), new Vec2(mid, roofY + 18f) }, ShedColor);
+            int columns = 6;
+            for (int i = 0; i <= columns; i++)
+            {
+                float x = x0 + 40f + i * (x1 - x0 - 80f) / columns;
+                float top = roofY + 4f + Math.Abs(x - mid) / (x1 - x0) * 60f;
+                p.Rect(x - 6f, baseY, x + 6f, top - 40f, ShedColor);
+                p.Line(x, top - 40f, x - 26f, top + 6f, 6f, ShedColor);
+                p.Line(x, top - 40f, x + 26f, top + 6f, 6f, ShedColor);
+                if (i < columns)
+                {
+                    float lx = x + (x1 - x0 - 80f) / columns * 0.5f;
+                    float ly = roofY + Math.Abs(lx - mid) / (x1 - x0) * 60f - 2f;
+                    // A strip light under the canopy, with a glowing lamp point for the live halo.
+                    lp.Rect(lx - 50f, ly - 2f, lx + 50f, ly + 2f, cool.WithAlpha(0.8f));
+                    Lamp(p, lp, lx, ly - 6f, lamps, cool, 70f);
+                }
+            }
+            // Departure board hanging from the canopy.
+            float bx = mid + rng.Range(-160f, 160f);
+            p.Rect(bx - 70f, roofY - 70f, bx + 70f, roofY - 22f, ShedColor);
+            for (int r = 0; r < 3; r++) lp.Rect(bx - 60f, roofY - 64f + r * 14f, bx + rng.Range(10f, 60f), roofY - 58f + r * 14f, Palette.Lantern.WithAlpha(0.7f));
+            p.Line(bx - 50f, roofY - 22f, bx - 50f, roofY + 8f, 2f, ShedColor);
+            p.Line(bx + 50f, roofY - 22f, bx + 50f, roofY + 8f, 2f, ShedColor);
+        }
+
+        /// <summary>A Gothic brick terminus: pointed-arch facade with lit tracery and a clock tower.</summary>
+        private static void ShedGothic(Painter p, Painter lp, int w, int h, Rng rng, List<Vec2> lamps)
+        {
+            float baseY = h * 0.2f, cx = w * rng.Range(0.34f, 0.46f), span = w * 0.52f, wallTop = h * 0.62f;
+            bool towerLeft = rng.Chance(0.5f);
+            // Pointed roof arch across the hall.
+            var arch = new List<Vec2>();
+            for (int i = 0; i <= 40; i++)
+            {
+                float t = i / 40f;
+                float x = cx - span * 0.5f + t * span;
+                float k = 1f - Math.Abs(t - 0.5f) * 2f; // 0 at the sides, 1 in the middle
+                arch.Add(new Vec2(x, baseY + h * 0.38f + (float)Math.Sqrt(k) * h * 0.2f));
+            }
+            p.Polyline(arch, 12f, ShedColor);
+            // Side walls as heavy piers with pointed windows.
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float wx = cx + side * span * 0.5f;
+                p.Rect(wx - 34f, baseY, wx + 34f, baseY + h * 0.4f, ShedColor);
+                p.Triangle(wx - 34f, baseY + h * 0.4f, wx + 34f, baseY + h * 0.4f, wx, baseY + h * 0.47f, ShedColor);
+            }
+            // Ribs between the piers with hanging lanterns.
+            int bays = 5;
+            for (int i = 1; i < bays; i++)
+            {
+                float x = cx - span * 0.5f + i * span / bays;
+                float k = 1f - Math.Abs(i / (float)bays - 0.5f) * 2f;
+                float y = baseY + h * 0.38f + (float)Math.Sqrt(k) * h * 0.2f;
+                p.Line(x, y, x - 30f, baseY + h * 0.36f, 4f, ShedColor);
+                p.Line(x, y, x + 30f, baseY + h * 0.36f, 4f, ShedColor);
+                p.Line(x, y, x, y - h * 0.16f, 1.5f, ShedColor);
+                Lamp(p, lp, x, y - h * 0.17f, lamps, Palette.Lantern);
+            }
+            // Clock tower with a lit rose window.
+            float tx = towerLeft ? cx - span * 0.5f - 60f : cx + span * 0.5f + 60f;
+            p.Rect(tx - 46f, baseY, tx + 46f, wallTop + h * 0.12f, ShedColor);
+            p.Triangle(tx - 54f, wallTop + h * 0.12f, tx + 54f, wallTop + h * 0.12f, tx, wallTop + h * 0.28f, ShedColor);
+            Clock(p, lp, tx, wallTop + h * 0.04f, 22f);
+            for (int r = 0; r < 3; r++)
+            {
+                float wy = baseY + 40f + r * 70f;
+                p.Rect(tx - 12f, wy, tx + 12f, wy + 40f, Palette.Lantern.WithAlpha(0.55f));
+                p.Triangle(tx - 12f, wy + 40f, tx + 12f, wy + 40f, tx, wy + 54f, Palette.Lantern.WithAlpha(0.55f));
+                lp.Glow(tx, wy + 26f, 34f, Palette.Lantern, 0.3f);
+            }
+        }
+
+        /// <summary>A country halt: a short timber canopy with brackets and two lamp posts.</summary>
+        private static void ShedHalt(Painter p, Painter lp, int w, int h, Rng rng, List<Vec2> lamps)
+        {
+            float baseY = h * 0.2f, x0 = w * rng.Range(0.18f, 0.3f), len = w * rng.Range(0.24f, 0.32f), roofY = h * 0.44f;
+            p.Polygon(new[] { new Vec2(x0 - 30f, roofY), new Vec2(x0 + len + 30f, roofY), new Vec2(x0 + len, roofY + 46f), new Vec2(x0, roofY + 46f) }, ShedColor);
+            // Fretted valance along the canopy edge.
+            for (float x = x0 - 28f; x < x0 + len + 28f; x += 14f) p.Triangle(x, roofY, x + 14f, roofY, x + 7f, roofY - 10f, ShedColor);
+            int posts = 4;
+            for (int i = 0; i <= posts; i++)
+            {
+                float x = x0 + i * len / posts;
+                p.Rect(x - 5f, baseY, x + 5f, roofY, ShedColor);
+                p.Line(x, roofY - 30f, x - 22f, roofY, 3f, ShedColor);
+                p.Line(x, roofY - 30f, x + 22f, roofY, 3f, ShedColor);
+            }
+            // A little waiting room with a warm window.
+            p.Rect(x0 + len * 0.3f, baseY, x0 + len * 0.62f, roofY - 6f, ShedColor);
+            p.Rect(x0 + len * 0.38f, baseY + 60f, x0 + len * 0.47f, baseY + 110f, Palette.Lantern.WithAlpha(0.7f));
+            lp.Glow(x0 + len * 0.425f, baseY + 85f, 50f, Palette.Lantern, 0.4f);
+            // Lamp posts beyond the canopy.
+            for (int side = 0; side < 2; side++)
+            {
+                float lx = side == 0 ? x0 - w * 0.08f : x0 + len + w * 0.08f;
+                p.Rect(lx - 3f, baseY, lx + 3f, baseY + h * 0.3f, ShedColor);
+                p.Line(lx, baseY + h * 0.3f, lx + 18f, baseY + h * 0.3f, 3f, ShedColor);
+                Lamp(p, lp, lx + 18f, baseY + h * 0.3f - 8f, lamps, Palette.Lantern, 55f);
+            }
+            // Name board.
+            float nx = x0 + len * 0.8f;
+            p.Rect(nx - 60f, roofY + 56f, nx + 60f, roofY + 80f, ShedColor);
+            p.Line(nx - 40f, roofY + 46f, nx - 40f, roofY + 56f, 2f, ShedColor);
+            p.Line(nx + 40f, roofY + 46f, nx + 40f, roofY + 56f, 2f, ShedColor);
+        }
+
+        /// <summary>A glass vault: a broad barrel roof of panes catching the moon, on slender columns.</summary>
+        private static void ShedGlass(Painter p, Painter lp, int w, int h, Rng rng, List<Vec2> lamps)
+        {
+            float baseY = h * 0.2f, cx = w * rng.Range(0.32f, 0.45f), span = w * 0.62f, spring = h * 0.42f, rise = h * 0.2f;
+            Vec2 At(float t) => new Vec2(cx - span * 0.5f + t * span, baseY + spring + MathUtil.Sin(t * MathUtil.Pi) * rise);
+            // Panes: faint moonlit glass between the ribs.
+            for (int i = 0; i < 24; i++)
+            {
+                Vec2 a = At(i / 24f), b = At((i + 1) / 24f);
+                Rgba glass = Palette.Moonlight.WithAlpha(0.05f + (i % 3 == 0 ? 0.04f : 0f));
+                p.Polygon(new[] { new Vec2(a.x, a.y - 3f), new Vec2(b.x, b.y - 3f), new Vec2(b.x, b.y - 28f), new Vec2(a.x, a.y - 28f) }, glass);
+            }
+            var rib = new List<Vec2>();
+            for (int i = 0; i <= 48; i++) rib.Add(At(i / 48f));
+            p.Polyline(rib, 6f, ShedColor);
+            for (int i = 0; i <= 24; i++)
+            {
+                Vec2 a = At(i / 24f);
+                p.Line(a.x, a.y, a.x, a.y - 30f, 2f, ShedColor);
+            }
+            var lower = new List<Vec2>();
+            for (int i = 0; i <= 48; i++) { Vec2 a = At(i / 48f); lower.Add(new Vec2(a.x, a.y - 30f)); }
+            p.Polyline(lower, 3f, ShedColor);
+            int columns = 8;
+            for (int i = 0; i <= columns; i++)
+            {
+                float t = i / (float)columns;
+                Vec2 top = At(t);
+                p.Rect(top.x - 3f, baseY, top.x + 3f, top.y - 30f, ShedColor);
+                if (i < columns && i % 2 == 0)
+                {
+                    Vec2 m = At(t + 0.5f / columns);
+                    p.Line(m.x, m.y - 30f, m.x, m.y - 110f, 1.5f, ShedColor);
+                    Lamp(p, lp, m.x, m.y - 116f, lamps, Rgba.Lerp(Palette.Moonlight, Palette.Lantern, 0.5f), 65f);
+                }
+            }
+            Clock(p, lp, cx, baseY + spring + rise - 60f, 20f);
+        }
+
+        /// <summary>The classic arched iron shed (ribs, trusses, hanging lamps and a clock).</summary>
+        private static void ShedIron(Painter p, Painter lp, int w, int h, Rng rng, List<Vec2> lamps)
+        {
             float baseY = h * 0.2f, cx = w * rng.Range(0.3f, 0.42f), span = w * 0.5f, rise = h * 0.42f;
             // Arched roof ribs.
             for (int rib = 0; rib < 2; rib++)
@@ -447,10 +742,6 @@ namespace TransitEmpire.Procedural
             p.Line(clockX, clockY, clockX, clockY + 17f, 3f, ShedColor);
             p.Line(clockX, clockY, clockX + 12f, clockY - 5f, 3f, ShedColor);
             lp.Glow(clockX, clockY, 70f, Palette.Moonlight, 0.3f);
-            // Rim light on the roof line.
-            Blur.Gaussian(lights, 4f);
-            img.Draw(lights, 0, 0, BlendMode.Add, 1f);
-            return img;
         }
 
         private static Image RenderPlatform(int w, int h, int tracks, out float[] heights, out float[] scales, out float[] tops)

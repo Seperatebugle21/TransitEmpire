@@ -13,7 +13,8 @@
         "stat": "waitingCapacity",
         "perLevel": 0.4
       }
-    ]
+    ],
+    "extraLevelsPerRegion": 3
   },
   {
     "id": "city_marketing",
@@ -29,7 +30,8 @@
         "stat": "demand",
         "perLevel": 0.15
       }
-    ]
+    ],
+    "extraLevelsPerRegion": 3
   },
   {
     "id": "extra_platform",
@@ -62,7 +64,8 @@
         "stat": "processing",
         "perLevel": 0.3
       }
-    ]
+    ],
+    "extraLevelsPerRegion": 2
   },
   {
     "id": "vip_lounge",
@@ -82,7 +85,8 @@
         "stat": "vipFare",
         "perLevel": 0.1
       }
-    ]
+    ],
+    "extraLevelsPerRegion": 2
   },
   {
     "id": "traction_motors",
@@ -102,7 +106,8 @@
         "stat": "trainAcceleration",
         "perLevel": 0.1
       }
-    ]
+    ],
+    "extraLevelsPerRegion": 3
   },
   {
     "id": "extra_carriages",
@@ -119,7 +124,8 @@
         "perLevel": 12,
         "mode": "add"
       }
-    ]
+    ],
+    "extraLevelsPerRegion": 3
   },
   {
     "id": "smart_scheduling",
@@ -139,7 +145,8 @@
         "stat": "trainAcceleration",
         "perLevel": 0.12
       }
-    ]
+    ],
+    "extraLevelsPerRegion": 2
   },
   {
     "id": "comfort_class",
@@ -155,7 +162,8 @@
         "stat": "fare",
         "perLevel": 0.08
       }
-    ]
+    ],
+    "extraLevelsPerRegion": 3
   },
   {
     "id": "additional_trains",
@@ -172,7 +180,8 @@
         "perLevel": 1,
         "mode": "add"
       }
-    ]
+    ],
+    "extraLevelsPerRegion": 1
   },
   {
     "id": "signalling",
@@ -188,7 +197,8 @@
         "stat": "longRouteSpeed",
         "perLevel": 0.12
       }
-    ]
+    ],
+    "extraLevelsPerRegion": 2
   },
   {
     "id": "national_campaign",
@@ -204,7 +214,8 @@
         "stat": "demand",
         "perLevel": 0.1
       }
-    ]
+    ],
+    "extraLevelsPerRegion": 3
   },
   {
     "id": "premium_services",
@@ -224,7 +235,8 @@
         "stat": "vipChance",
         "perLevel": 0.25
       }
-    ]
+    ],
+    "extraLevelsPerRegion": 2
   },
   {
     "id": "station_shops",
@@ -242,7 +254,8 @@
         "perLevel": 1,
         "mode": "add"
       }
-    ]
+    ],
+    "extraLevelsPerRegion": 2
   },
   {
     "id": "station_hotel",
@@ -260,7 +273,8 @@
         "perLevel": 1,
         "mode": "add"
       }
-    ]
+    ],
+    "extraLevelsPerRegion": 2
   },
   {
     "id": "freight_wagons",
@@ -277,7 +291,8 @@
         "stat": "freight",
         "perLevel": 0.15
       }
-    ]
+    ],
+    "extraLevelsPerRegion": 2
   },
   {
     "id": "lm_market_hall",
@@ -458,5 +473,263 @@
     "category": "landmark",
     "maxLevel": 1,
     "costGrowth": 1.0
+  },
+  {
+    "id": "metro_interchange",
+    "scope": "station",
+    "name": "Metro Interchange",
+    "icon": "station",
+    "requiresRegions": 1,
+    "description": "An underground line meets the main line. The whole city pours into the station.",
+    "maxLevel": 10,
+    "baseCost": 400000000.0,
+    "costGrowth": 1.9,
+    "extraLevelsPerRegion": 2,
+    "effects": [
+      {
+        "stat": "demand",
+        "perLevel": 0.18
+      },
+      {
+        "stat": "waitingCapacity",
+        "perLevel": 0.2
+      }
+    ]
+  },
+  {
+    "id": "skyline_concourse",
+    "scope": "station",
+    "name": "Skyline Concourse",
+    "icon": "hall",
+    "requiresRegions": 1,
+    "description": "A vaulted glass concourse with escalators to every platform. Faster boarding, bigger crowds.",
+    "maxLevel": 8,
+    "baseCost": 900000000.0,
+    "costGrowth": 2.0,
+    "extraLevelsPerRegion": 0,
+    "effects": [
+      {
+        "stat": "processing",
+        "perLevel": 0.2
+      },
+      {
+        "stat": "dwellTime",
+        "perLevel": -0.025
+      }
+    ]
+  },
+  {
+    "id": "airport_link",
+    "scope": "station",
+    "name": "Airport Link",
+    "icon": "vip",
+    "requiresRegions": 2,
+    "description": "A dedicated line to the airport. Business travellers and VIPs arrive by the planeload.",
+    "maxLevel": 8,
+    "baseCost": 6000000000.0,
+    "costGrowth": 2.1,
+    "extraLevelsPerRegion": 1,
+    "effects": [
+      {
+        "stat": "type:business",
+        "perLevel": 0.2
+      },
+      {
+        "stat": "vipChance",
+        "perLevel": 0.12
+      },
+      {
+        "stat": "vipFare",
+        "perLevel": 0.1
+      }
+    ]
+  },
+  {
+    "id": "pressurised_cars",
+    "scope": "fleet",
+    "name": "Pressurised Cars",
+    "icon": "carriage",
+    "requiresRegions": 1,
+    "description": "Sealed, quiet carriages that hold speed through tunnels and over passes.",
+    "maxLevel": 10,
+    "baseCost": 2500000000.0,
+    "costGrowth": 2.2,
+    "extraLevelsPerRegion": 1,
+    "effects": [
+      {
+        "stat": "trainSpeed",
+        "perLevel": 0.06
+      },
+      {
+        "stat": "fare",
+        "perLevel": 0.05
+      }
+    ]
+  },
+  {
+    "id": "sleeper_suites",
+    "scope": "fleet",
+    "name": "Sleeper Suites",
+    "icon": "seat",
+    "requiresRegions": 2,
+    "description": "Private cabins on the long international runs. Travellers pay well to sleep their way abroad.",
+    "maxLevel": 10,
+    "baseCost": 12000000000.0,
+    "costGrowth": 2.3,
+    "extraLevelsPerRegion": 1,
+    "effects": [
+      {
+        "stat": "fare",
+        "perLevel": 0.08
+      },
+      {
+        "stat": "vipChance",
+        "perLevel": 0.08
+      }
+    ]
+  },
+  {
+    "id": "international_alliance",
+    "scope": "network",
+    "name": "International Alliance",
+    "icon": "globe",
+    "requiresRegions": 1,
+    "description": "Through-tickets with every railway abroad. One ticket, any border.",
+    "maxLevel": 10,
+    "baseCost": 15000000000.0,
+    "costGrowth": 2.6,
+    "extraLevelsPerRegion": 1,
+    "effects": [
+      {
+        "stat": "demand",
+        "perLevel": 0.1
+      },
+      {
+        "stat": "fare",
+        "perLevel": 0.06
+      }
+    ]
+  },
+  {
+    "id": "continental_express",
+    "scope": "network",
+    "name": "Continental Express",
+    "icon": "speed",
+    "requiresRegions": 2,
+    "description": "Express paths on every long line, and another train on every route.",
+    "maxLevel": 5,
+    "baseCost": 80000000000.0,
+    "costGrowth": 3.2,
+    "extraLevelsPerRegion": 1,
+    "effects": [
+      {
+        "stat": "longRouteSpeed",
+        "perLevel": 0.12
+      },
+      {
+        "stat": "trainsPerRoute",
+        "perLevel": 1,
+        "mode": "add"
+      }
+    ]
+  },
+  {
+    "id": "global_brand",
+    "scope": "network",
+    "name": "Global Brand",
+    "icon": "crown",
+    "requiresRegions": 4,
+    "description": "Your railway's lantern emblem is known in every country. Everyone wants to ride.",
+    "maxLevel": 10,
+    "baseCost": 4000000000000.0,
+    "costGrowth": 2.8,
+    "extraLevelsPerRegion": 1,
+    "effects": [
+      {
+        "stat": "demand",
+        "perLevel": 0.15
+      },
+      {
+        "stat": "contractReward",
+        "perLevel": 0.1
+      }
+    ]
+  },
+  {
+    "id": "vacuum_tubes",
+    "scope": "network",
+    "name": "Vacuum Tube Trunk",
+    "icon": "signal",
+    "requiresRegions": 6,
+    "description": "Sealed tubes between the great cities. Long journeys shrink to minutes.",
+    "maxLevel": 8,
+    "baseCost": 200000000000000.0,
+    "costGrowth": 3.4,
+    "extraLevelsPerRegion": 1,
+    "effects": [
+      {
+        "stat": "trainSpeed",
+        "perLevel": 0.12
+      },
+      {
+        "stat": "longRouteSpeed",
+        "perLevel": 0.15
+      }
+    ]
+  },
+  {
+    "id": "lm_grand_terminus",
+    "scope": "station",
+    "name": "Grand Terminus",
+    "icon": "crown",
+    "category": "landmark",
+    "requiresRegions": 1,
+    "description": "A cathedral of iron and glass. The city becomes a destination in its own right.",
+    "maxLevel": 1,
+    "baseCost": 20000000000.0,
+    "costGrowth": 1.0,
+    "effects": [
+      {
+        "stat": "demand",
+        "perLevel": 0.35
+      },
+      {
+        "stat": "fare",
+        "perLevel": 0.12
+      },
+      {
+        "stat": "platforms",
+        "perLevel": 1,
+        "mode": "add"
+      }
+    ]
+  },
+  {
+    "id": "lm_world_expo",
+    "scope": "station",
+    "name": "World Exhibition Hall",
+    "icon": "festival",
+    "category": "landmark",
+    "requiresRegions": 3,
+    "description": "The nations of the atlas show their wonders here, all year round.",
+    "maxLevel": 1,
+    "baseCost": 800000000000.0,
+    "costGrowth": 1.0,
+    "effects": [
+      {
+        "stat": "type:tourist",
+        "perLevel": 0.6
+      },
+      {
+        "stat": "hotelIncome",
+        "perLevel": 40,
+        "mode": "add"
+      },
+      {
+        "stat": "shopIncome",
+        "perLevel": 20,
+        "mode": "add"
+      }
+    ]
   }
 ]

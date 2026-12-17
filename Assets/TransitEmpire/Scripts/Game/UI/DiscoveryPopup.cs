@@ -30,7 +30,8 @@ namespace TransitEmpire.Game
                 halo.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.4f, 1f, t);
             }, Ease.Linear, null, 0.1f);
 
-            string kicker = result.NewContinent ? "NEW CONTINENT REACHED  ·  " + sim.World.Continents[s.ContinentId].Name.ToUpperInvariant() : "NEW CITY DISCOVERED";
+            string kicker = result.NewRegion ? "NEW COUNTRY  ·  " + sim.World.RegionOfContinent(s.ContinentId).Name.ToUpperInvariant()
+                : result.NewContinent ? "NEW CONTINENT REACHED  ·  " + sim.World.Continents[s.ContinentId].Name.ToUpperInvariant() : "NEW CITY DISCOVERED";
             d.AddText(kicker, 22f, FontWeight.SemiBold, UiTheme.Accent, -200f, 30f).characterSpacing = 12f;
             TextMeshProUGUI name = d.AddText(s.Name, 76f, FontWeight.Bold, UiTheme.Text, -232f, 92f);
             name.textWrappingMode = TextWrappingModes.NoWrap;

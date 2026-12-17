@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace TransitEmpire.Game
@@ -29,7 +30,12 @@ namespace TransitEmpire.Game
         public Vector2 Position => transform.position;
 
         /// <summary>0 when fully zoomed in, 1 when fully zoomed out (log scale).</summary>
-        public float ZoomT => Mathf.InverseLerp(Mathf.Log(MinSize), Mathf.Log(MaxSize), Mathf.Log(Size));
+        /// <summary>0 at "street level" of the classic map (55 km) … 1 at a whole-country view. Fixed
+        /// reference sizes keep every zoom-dependent effect tuned however deep or far the camera can go.</summary>
+        public float ZoomT => Mathf.InverseLerp(Mathf.Log(ClassicNear), Mathf.Log(ClassicFar), Mathf.Log(Size));
+        /// <summary>0 at the classic closest zoom … 1 at the new deepest zoom (individual streets and rails).</summary>
+        public float DeepZoomT => Mathf.InverseLerp(Mathf.Log(ClassicNear), Mathf.Log(Mathf.Min(MinSize, ClassicNear * 0.99f)), Mathf.Log(Size));
+        public const float ClassicNear = 55f, ClassicFar = 2480f;
 
         private void Awake()
         {
@@ -59,10 +65,49 @@ namespace TransitEmpire.Game
             if (!enabled) _velocity = Vector2.zero;
         }
 
-        public void ConfigureWorld(float width, float height)
+        public void ConfigureWorld(float width, float height) => ConfigureRegions(new[] { new Rect(0, 0, width, height) });
+
+        // Opened countries: the camera centre may roam inside them only (the rest lies in mist).
+        private Rect[] _areas = { new Rect(0, 0, 6400, 4000) };
+        private bool[] _openLeft = { false }, _openRight = { false }, _openDown = { false }, _openUp = { false };
+
+        /// <summary>
+        /// Limits the camera to a set of axis-aligned areas (the opened countries). Edges shared with
+        /// another open area get no margin, so the camera glides freely from one country to the next.
+        /// </summary>
+        public void ConfigureRegions(IList<Rect> areas)
         {
-            Bounds = new Rect(0, 0, width, height);
-            MaxSize = height * 0.62f;
+            if (areas == null || areas.Count == 0) return;
+            int n = areas.Count;
+            _areas = new Rect[n];
+            _openLeft = new bool[n]; _openRight = new bool[n]; _openDown = new bool[n]; _openUp = new bool[n];
+            float xMin = float.MaxValue, yMin = float.MaxValue, xMax = float.MinValue, yMax = float.MinValue;
+            for (int i = 0; i < n; i++)
+            {
+                _areas[i] = areas[i];
+                xMin = Mathf.Min(xMin, areas[i].xMin); yMin = Mathf.Min(yMin, areas[i].yMin);
+                xMax = Mathf.Max(xMax, areas[i].xMax); yMax = Mathf.Max(yMax, areas[i].yMax);
+            }
+            for (int i = 0; i < n; i++)
+                for (int j = 0; j < n; j++)
+                {
+                    if (i == j) continue;
+                    Rect a = _areas[i], b = _areas[j];
+                    bool overlapY = b.yMin < a.yMax - 1f && b.yMax > a.yMin + 1f;
+                    bool overlapX = b.xMin < a.xMax - 1f && b.xMax > a.xMin + 1f;
+                    if (overlapY && Mathf.Abs(b.xMax - a.xMin) < 1f) _openLeft[i] = true;
+                    if (overlapY && Mathf.Abs(b.xMin - a.xMax) < 1f) _openRight[i] = true;
+                    if (overlapX && Mathf.Abs(b.yMax - a.yMin) < 1f) _openDown[i] = true;
+                    if (overlapX && Mathf.Abs(b.yMin - a.yMax) < 1f) _openUp[i] = true;
+                }
+            Bounds = Rect.MinMaxRect(xMin, yMin, xMax, yMax);
+            float aspect = Cam != null ? Mathf.Max(0.5f, Cam.aspect) : 2f;
+            MaxSize = Mathf.Max(_areas[0].height, Mathf.Max(Bounds.height, Bounds.width / aspect * 0.8f)) * 0.62f;
+            if (Cam != null)
+            {
+                if (Cam.orthographicSize > MaxSize) Cam.orthographicSize = MaxSize;
+                transform.position = ClampToBounds(transform.position, Cam.orthographicSize);
+            }
         }
 
         private float UnitsPerPixel => Cam.orthographicSize * 2f / Mathf.Max(1, Screen.height);
@@ -117,11 +162,21 @@ namespace TransitEmpire.Game
             // the player can still bring coastal cities to the middle of the screen.
             float aspect = Cam.aspect;
             float halfW = size * aspect, halfH = size;
-            float marginX = Mathf.Min(halfW * 0.6f, Bounds.width * 0.5f);
-            float marginY = Mathf.Min(halfH * 0.6f, Bounds.height * 0.5f);
-            p.x = Mathf.Clamp(p.x, Bounds.xMin + marginX, Bounds.xMax - marginX);
-            p.y = Mathf.Clamp(p.y, Bounds.yMin + marginY, Bounds.yMax - marginY);
-            return p;
+            Vector3 best = p;
+            float bestD = float.MaxValue;
+            for (int i = 0; i < _areas.Length; i++)
+            {
+                Rect a = _areas[i];
+                float mx = Mathf.Min(halfW * 0.6f, a.width * 0.5f), my = Mathf.Min(halfH * 0.6f, a.height * 0.5f);
+                float x0 = a.xMin + (_openLeft[i] ? 0f : mx), x1 = a.xMax - (_openRight[i] ? 0f : mx);
+                float y0 = a.yMin + (_openDown[i] ? 0f : my), y1 = a.yMax - (_openUp[i] ? 0f : my);
+                if (x0 > x1) x0 = x1 = (a.xMin + a.xMax) * 0.5f;
+                if (y0 > y1) y0 = y1 = (a.yMin + a.yMax) * 0.5f;
+                var q = new Vector3(Mathf.Clamp(p.x, x0, x1), Mathf.Clamp(p.y, y0, y1), p.z);
+                float d = (q - p).sqrMagnitude;
+                if (d < bestD) { bestD = d; best = q; }
+            }
+            return best;
         }
 
         /// <summary>Snaps the camera without animation.</summary>

@@ -25,6 +25,29 @@ namespace TransitEmpire.Procedural
             return img;
         }
 
+        /// <summary>A horizontally tileable mist band whose alpha fades to exactly zero at the top
+        /// and bottom rows, so a stretched band never shows a hard horizontal edge.</summary>
+        public static Image MistBand(int width, int height, int seed)
+        {
+            var noise = new Noise(seed);
+            var img = new Image(width, height);
+            for (int y = 0; y < height; y++)
+            {
+                float v = (y + 0.5f) / height;
+                // Soft bell: zero at both edges, densest slightly below the middle.
+                float bell = MathUtil.SmoothStep(0f, 0.45f, v) * MathUtil.SmoothStep(1f, 0.6f, v);
+                if (y == 0 || y == height - 1) bell = 0f;
+                for (int x = 0; x < width; x++)
+                {
+                    float u = x / (float)width * MathUtil.Tau;
+                    float n = TorusFbm(noise, u, v * 2.2f, 1.4f, 5);
+                    float a = MathUtil.Clamp01(n * 0.5f + 0.5f) * bell;
+                    img.Pixels[y * width + x] = new Rgba(1f, 1f, 1f, a);
+                }
+            }
+            return img;
+        }
+
         private static float TorusFbm(Noise noise, float u, float v, float radius, int octaves)
         {
             // Map the 2D torus into 2D noise space via two circles offset on separate axes.

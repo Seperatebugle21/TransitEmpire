@@ -330,13 +330,22 @@ namespace TransitEmpire.Verify
                     sim.GrantMoney(sim.Exploration.ContinentCost(next));
                     if (sim.TryOpenContinent(next, out _)) { discoveries++; continue; }
                 }
+                int region = sim.NextRegion;
+                if (region > 0 && sim.RegionRequirementMet(region))
+                {
+                    sim.GrantMoney(sim.RegionCost(region));
+                    if (sim.TryOpenRegion(region, out _)) { discoveries++; continue; }
+                }
                 sim.GrantMoney(sim.NextExplorationCost);
                 if (!sim.TryExplore(out _)) break;
                 discoveries++;
             }
             long ms = sw.ElapsedMilliseconds;
             Assert.True(discoveries >= 250, $"Expected hundreds of discoveries, got {discoveries}");
-            Assert.True(sim.Exploration.UnlockedCount == sim.World.Continents.Count, "All continents eventually unlock");
+            Region home = sim.World.Regions[0];
+            for (int c = 0; c < home.ContinentCount; c++) Assert.True(sim.Exploration.IsUnlocked(c), "All home continents eventually unlock");
+            Assert.True(sim.Exploration.UnlockedRegionCount >= 3, $"Several countries open over a long game (got {sim.Exploration.UnlockedRegionCount})");
+            Console.WriteLine($"        countries open: {sim.Exploration.UnlockedRegionCount}, continents: {sim.Exploration.UnlockedCount}");
             var names = sim.Network.Stations.Select(s => s.Name).ToList();
             Assert.Equal(names.Count, names.Distinct(StringComparer.OrdinalIgnoreCase).Count(), "Names unique even past the database size");
             for (int a = 0; a < sim.Network.Stations.Count; a++)

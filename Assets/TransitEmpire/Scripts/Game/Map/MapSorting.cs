@@ -4,7 +4,10 @@ namespace TransitEmpire.Game
     public static class MapSorting
     {
         public const int Backdrop = -100;
-        public const int Terrain = -50;
+        public const int Terrain = -60;
+        /// <summary>Detail tiles: TerrainDetail + level (0…8), finer levels drawn on top.</summary>
+        public const int TerrainDetail = -59;
+        public const int RegionLabels = 63;
         public const int Water = -48;
         public const int Grain = -45;
         public const int CloudShadows = -40;

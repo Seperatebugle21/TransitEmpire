@@ -70,6 +70,22 @@ namespace TransitEmpire.Game
             return tex;
         }
 
+        /// <summary>Uploads RGB24 bytes (opaque terrain). Keep it readable to refill pooled tiles later.</summary>
+        public Texture2D ToTextureRgb24(byte[] rgb, int width, int height, string name, FilterMode filter = FilterMode.Bilinear,
+            bool mipmaps = false, bool keepReadable = false)
+        {
+            var tex = new Texture2D(width, height, TextureFormat.RGB24, mipmaps, false)
+            {
+                name = name,
+                filterMode = filter,
+                wrapMode = TextureWrapMode.Clamp,
+            };
+            tex.SetPixelData(rgb, 0);
+            tex.Apply(mipmaps, !keepReadable);
+            _owned.Add(tex);
+            return tex;
+        }
+
         public void Release(Texture2D tex)
         {
             if (tex == null) return;

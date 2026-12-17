@@ -33,9 +33,15 @@ namespace TransitEmpire.Simulation
         public bool IsDone(string id) => string.IsNullOrEmpty(id) || IsDone(_data.ResearchIndex(id));
         public float Progress(int index) => index >= 0 && index < _progress.Length ? _progress[index] : 0f;
 
+        /// <summary>Number of foreign countries open (late research needs them).</summary>
+        public Func<int> ForeignCountries;
+
+        public bool RegionsMet(int index) => _data.Research[index].requiresRegions <= (ForeignCountries?.Invoke() ?? 0);
+
         public bool IsAvailable(int index)
         {
             if (index < 0 || index >= _done.Length || _done[index]) return false;
+            if (!RegionsMet(index)) return false;
             foreach (string req in _data.Research[index].requires)
                 if (!IsDone(req)) return false;
             return true;
@@ -147,7 +153,13 @@ namespace TransitEmpire.Simulation
             _modelLevel = -1;
             Current = -1;
             Completed?.Invoke(_data.Research[index]);
-            // Keep momentum: continue with the cheapest node that just became available.
+            PickNextIfIdle();
+        }
+
+        /// <summary>Keeps momentum: continues with the cheapest available node when nothing is selected.</summary>
+        public void PickNextIfIdle()
+        {
+            if (Current >= 0) return;
             int next = -1;
             for (int i = 0; i < _done.Length; i++)
                 if (IsAvailable(i) && (next < 0 || _data.Research[i].cost < _data.Research[next].cost)) next = i;

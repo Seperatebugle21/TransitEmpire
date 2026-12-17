@@ -12,6 +12,29 @@ namespace TransitEmpire.Procedural
     {
         private static float Smooth(float t) { t = Math.Max(0f, Math.Min(1f, t)); return t * t * (3f - 2f * t); }
 
+        /// <summary>
+        /// Multiplies alpha so it reaches exactly zero at every border (margin = fraction of each
+        /// side). Light sprites are stretched and blended additively, so any non-zero edge pixel
+        /// shows up as a hard rectangular cut.
+        /// </summary>
+        public static Image FadeEdges(Image img, float margin = 0.12f)
+        {
+            int w = img.Width, h = img.Height;
+            float mx = Math.Max(1f, w * margin), my = Math.Max(1f, h * margin);
+            for (int y = 0; y < h; y++)
+            {
+                float fy = Smooth(Math.Min(y, h - 1 - y) / my);
+                for (int x = 0; x < w; x++)
+                {
+                    float f = fy * Smooth(Math.Min(x, w - 1 - x) / mx);
+                    int i = y * w + x;
+                    Rgba c = img.Pixels[i];
+                    img.Pixels[i] = new Rgba(c.r, c.g, c.b, c.a * f);
+                }
+            }
+            return img;
+        }
+
         /// <summary>A forward light cone with its apex at the left-centre, pointing right.</summary>
         public static Image HeadlightCone(int width = 256, int height = 128)
         {
@@ -28,7 +51,7 @@ namespace TransitEmpire.Procedural
                 float a = angular * falloff;
                 img.Pixels[y * width + x] = new Rgba(1f, 1f, 1f, a * a * 0.9f);
             }
-            return img;
+            return FadeEdges(img, 0.06f);
         }
 
         /// <summary>A pool of lamplight: flat bright centre, long soft edge.</summary>
@@ -44,7 +67,7 @@ namespace TransitEmpire.Procedural
                 float a = (float)Math.Pow(Math.Max(0f, 1f - d), 2.2f);
                 img.Pixels[y * size + x] = new Rgba(1f, 1f, 1f, a);
             }
-            return img;
+            return FadeEdges(img, 0.05f);
         }
 
         /// <summary>A vertical shaft of light, brightest at the top, fading down and to the sides.</summary>
@@ -57,10 +80,11 @@ namespace TransitEmpire.Procedural
                 float u = (x + 0.5f) / width - 0.5f;
                 float v = (y + 0.5f) / height;                // 0 bottom, 1 top
                 float across = (float)Math.Exp(-u * u * 18f);
-                float along = Smooth(v) * Smooth((1f - v) * 6f + 0.3f);
+                // Rises from nothing at the very top (under the lamp) so the shaft never starts with a cut.
+                float along = Smooth(v * 1.15f) * Smooth((1f - v) * 7f);
                 img.Pixels[y * width + x] = new Rgba(1f, 1f, 1f, across * along);
             }
-            return img;
+            return FadeEdges(img, 0.1f);
         }
 
         /// <summary>Top-down ferry (bow to the right) with a pale wake and warm cabin lights.</summary>
@@ -115,7 +139,7 @@ namespace TransitEmpire.Procedural
             var p = new Painter(img);
             p.Glow(size * 0.5f, size * 0.5f, size * 0.5f, Rgba.White, 0.8f);
             p.Circle(size * 0.5f, size * 0.5f, size * 0.16f, Rgba.White);
-            return img;
+            return FadeEdges(img, 0.1f);
         }
 
         /// <summary>A billowy puff of steam or exhaust (white, tint at runtime).</summary>
@@ -128,9 +152,9 @@ namespace TransitEmpire.Procedural
             for (int i = 0; i < 7; i++)
             {
                 float a = rng.Range(0f, 6.283f), r = rng.Range(0f, size * 0.18f);
-                p.Glow(c + (float)Math.Cos(a) * r, c + (float)Math.Sin(a) * r, size * rng.Range(0.22f, 0.32f), Rgba.White, 0.55f);
+                p.Glow(c + (float)Math.Cos(a) * r, c + (float)Math.Sin(a) * r, size * rng.Range(0.2f, 0.28f), Rgba.White, 0.55f);
             }
-            return img;
+            return FadeEdges(img, 0.15f);
         }
 
         /// <summary>A four-pointed twinkle for stars and specular glints.</summary>
@@ -143,7 +167,7 @@ namespace TransitEmpire.Procedural
             p.Line(c, 2, c, size - 2, 1.2f, Rgba.White.WithAlpha(0.6f), 2f);
             p.Line(2, c, size - 2, c, 1.2f, Rgba.White.WithAlpha(0.6f), 2f);
             p.Circle(c, c, 1.8f, Rgba.White);
-            return img;
+            return FadeEdges(img, 0.3f);
         }
 
         /// <summary>
@@ -171,19 +195,22 @@ namespace TransitEmpire.Procedural
                     p.Circle(c + (float)Math.Cos(a) * r, c + (float)Math.Sin(a) * r, 0.9f, Rgba.White.WithAlpha(0.7f));
                 }
             }
-            return img;
+            return FadeEdges(img, 0.1f);
         }
 
         /// <summary>Alpha mask of open water (fades out near coasts) for the water-glint shader.</summary>
-        public static Image SeaMask(WorldMap map, int width)
+        public static Image SeaMask(WorldMap map, int width) => SeaMask(map, map.MinX, map.MinY, map.Width, map.Height, width);
+
+        /// <summary>Sea mask for a world rectangle (one country of the atlas).</summary>
+        public static Image SeaMask(WorldMap map, float x0, float y0, float widthKm, float heightKm, int width)
         {
-            int height = Math.Max(1, (int)(width * map.Height / map.Width));
+            int height = Math.Max(1, (int)(width * heightKm / widthKm));
             var img = new Image(width, height);
-            float kmPerPx = map.Width / width;
+            float kmPerPx = widthKm / width;
             for (int y = 0; y < height; y++)
             for (int x = 0; x < width; x++)
             {
-                var p = new Vec2((x + 0.5f) * kmPerPx, (y + 0.5f) * kmPerPx);
+                var p = new Vec2(x0 + (x + 0.5f) * kmPerPx, y0 + (y + 0.5f) * kmPerPx);
                 float depth = map.SeaLevel - map.SampleElevation(p);
                 float a = Smooth(depth / 0.12f);
                 img.Pixels[y * width + x] = new Rgba(1f, 1f, 1f, a);

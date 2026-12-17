@@ -10,6 +10,8 @@ namespace TransitEmpire.Simulation
         public int ConnectedToStationId;
         public int ContinentId;
         public bool NewContinent;
+        /// <summary>True when this discovery opened a new country of the atlas.</summary>
+        public bool NewRegion;
         public double Cost;
     }
 
@@ -29,6 +31,7 @@ namespace TransitEmpire.Simulation
         private readonly UpgradeSystem _upgrades;
         private readonly HashSet<int> _usedSites = new HashSet<int>();
         private readonly HashSet<int> _unlocked = new HashSet<int>();
+        private readonly HashSet<int> _unlockedRegions = new HashSet<int> { 0 };
 
         public ExplorationSystem(GameData data, WorldMap world, TransportNetwork network, CityFactory cities, UpgradeSystem upgrades)
         {
@@ -45,6 +48,23 @@ namespace TransitEmpire.Simulation
         public void MarkUnlocked(int continentId) => _unlocked.Add(continentId);
         public void MarkSiteUsed(int siteId) => _usedSites.Add(siteId);
 
+        public IEnumerable<int> UnlockedRegions => _unlockedRegions;
+        public int UnlockedRegionCount => _unlockedRegions.Count;
+        public bool IsRegionUnlocked(int regionId) => _unlockedRegions.Contains(regionId);
+        public void MarkRegionUnlocked(int regionId)
+        {
+            if (regionId >= 0 && regionId < _world.Regions.Count) _unlockedRegions.Add(regionId);
+        }
+
+        /// <summary>Whether a point lies in an opened country (the camera and mist follow this).</summary>
+        public bool IsPointInUnlockedRegion(Vec2 p)
+        {
+            Region r = _world.RegionAt(p);
+            return r != null && _unlockedRegions.Contains(r.Id);
+        }
+
+        private AtlasConfig Atlas => _data.Balance.atlas;
+
         private WorldConfig Cfg => _data.Balance.world;
 
         // ------------------------------------------------------------------ costs & status
@@ -56,13 +76,73 @@ namespace TransitEmpire.Simulation
         {
             get
             {
-                for (int i = 0; i < _world.Continents.Count; i++) if (!_unlocked.Contains(i)) return i;
+                for (int i = 0; i < _world.Continents.Count; i++)
+                    if (!_unlocked.Contains(i) && _unlockedRegions.Contains(_world.Continents[i].RegionId)) return i;
                 return -1;
             }
         }
 
+        // ------------------------------------------------------------------ countries
+
+        /// <summary>The next country that can be opened, or -1 when the whole atlas is open.</summary>
+        public int NextLockedRegion
+        {
+            get
+            {
+                for (int i = 0; i < _world.Regions.Count; i++) if (!_unlockedRegions.Contains(i)) return i;
+                return -1;
+            }
+        }
+
+        public int StationsRequiredForRegion(int regionId) =>
+            Atlas.stationsRequired + Atlas.stationsPerRegion * Math.Max(0, regionId - 1);
+
+        /// <summary>A voyage abroad: a fixed, steeply rising price, but never less than a few city discoveries.</summary>
+        public double RegionCost(int regionId) =>
+            Pricing.RoundNicely(Math.Max(Atlas.baseCost * Math.Pow(Atlas.costGrowth, Math.Max(0, regionId - 1)), NextCityCost * Atlas.cityCostFactor));
+
+        /// <summary>Every continent of every opened country has been reached.</summary>
+        public bool AllOpenRegionsExplored
+        {
+            get
+            {
+                foreach (int r in _unlockedRegions)
+                {
+                    Region region = _world.Regions[r];
+                    for (int c = region.FirstContinent; c < region.FirstContinent + region.ContinentCount; c++)
+                        if (!_unlocked.Contains(c)) return false;
+                }
+                return true;
+            }
+        }
+
+        /// <summary>
+        /// Opens a new country: founds a port city on its main continent (the one nearest its heart)
+        /// and links it to the closest existing station with a long international sea route.
+        /// </summary>
+        public bool TryOpenRegion(int seed, int regionId, out DiscoveryResult result)
+        {
+            result = default;
+            if (regionId <= 0 || regionId >= _world.Regions.Count || _unlockedRegions.Contains(regionId)) return false;
+            Region region = _world.Regions[regionId];
+            if (region.ContinentCount == 0) return false;
+            int continentId = region.FirstContinent;
+            _unlockedRegions.Add(regionId);
+            if (!TryOpenContinent(seed, continentId, out result))
+            {
+                _unlockedRegions.Remove(regionId);
+                return false;
+            }
+            result.NewRegion = true;
+            return true;
+        }
+
         public int StationsRequiredFor(int continentId)
         {
+            Region region = _world.RegionOfContinent(continentId);
+            if (region != null && region.Id > 0)
+                return StationsRequiredForRegion(region.Id) + 10 * (continentId - region.FirstContinent);
+
             List<int> req = _data.Balance.exploration.continentStationRequirements;
             int index = Math.Max(0, continentId - 1);
             if (req.Count == 0) return 10 * continentId;
@@ -71,8 +151,15 @@ namespace TransitEmpire.Simulation
             return last + (index - req.Count + 1) * 12;
         }
 
-        public double ContinentCost(int continentId) =>
-            Pricing.RoundNicely(NextCityCost * _data.Balance.exploration.continentCostMultiplier * (1.0 + 0.5 * Math.Max(0, continentId - 1)));
+        public double ContinentCost(int continentId)
+        {
+            Region region = _world.RegionOfContinent(continentId);
+            int regionId = region != null ? region.Id : 0;
+            int local = region != null && regionId > 0 ? continentId - region.FirstContinent : continentId;
+            double cost = NextCityCost * _data.Balance.exploration.continentCostMultiplier * (1.0 + 0.5 * Math.Max(0, local - 1));
+            if (regionId > 0) cost *= Math.Pow(Atlas.continentCostPerRegion, regionId);
+            return Pricing.RoundNicely(cost);
+        }
 
         public bool HasRemainingSites()
         {
@@ -347,7 +434,7 @@ namespace TransitEmpire.Simulation
                 foreach (KeyValuePair<string, int> kv in saved.upgrades)
                 {
                     int u = _data.UpgradeIndex(kv.Key);
-                    if (u >= 0) station.UpgradeLevels[u] = Math.Min(kv.Value, _data.Upgrades[u].maxLevel);
+                    if (u >= 0) station.UpgradeLevels[u] = Math.Min(kv.Value, _data.Upgrades[u].LevelCap);
                 }
             _usedSites.Add(site.Id);
             _cities.MarkUsed(saved.name);

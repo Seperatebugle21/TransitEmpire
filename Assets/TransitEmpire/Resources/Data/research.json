@@ -374,5 +374,148 @@
         "value": 1.3
       }
     ]
+  },
+  {
+    "id": "customs_union",
+    "name": "Customs Union",
+    "tier": 5,
+    "cost": 24000,
+    "icon": "globe",
+    "requiresRegions": 1,
+    "requires": [
+      "investor_relations"
+    ],
+    "description": "No more border stops. Trains cross between countries without delay.",
+    "effects": [
+      {
+        "stat": "fare",
+        "value": 1.08
+      },
+      {
+        "stat": "dwellTime",
+        "value": 0.92
+      }
+    ]
+  },
+  {
+    "id": "global_logistics",
+    "name": "Global Logistics",
+    "tier": 5,
+    "cost": 26000,
+    "icon": "wrench",
+    "requiresRegions": 1,
+    "requires": [
+      "freight_logistics"
+    ],
+    "description": "Containers routed across the atlas. Every wagon runs full.",
+    "effects": [
+      {
+        "stat": "freight",
+        "value": 1.3
+      },
+      {
+        "stat": "freightSupply",
+        "value": 1.2
+      }
+    ]
+  },
+  {
+    "id": "polyglot_stations",
+    "name": "Polyglot Stations",
+    "tier": 5,
+    "cost": 22000,
+    "icon": "people",
+    "requiresRegions": 1,
+    "requires": [
+      "smart_cities"
+    ],
+    "description": "Signs, staff and timetables in every language of the atlas.",
+    "effects": [
+      {
+        "stat": "demand",
+        "value": 1.12
+      },
+      {
+        "stat": "type:tourist",
+        "value": 1.2
+      }
+    ]
+  },
+  {
+    "id": "megacities",
+    "name": "Megacities",
+    "tier": 6,
+    "cost": 70000,
+    "icon": "station",
+    "requiresRegions": 2,
+    "requires": [
+      "polyglot_stations"
+    ],
+    "description": "Cities grow into one another along your lines.",
+    "effects": [
+      {
+        "stat": "demand",
+        "value": 1.18
+      },
+      {
+        "stat": "growth",
+        "value": 1.25
+      }
+    ]
+  },
+  {
+    "id": "quantum_signalling",
+    "name": "Quantum Signalling",
+    "tier": 6,
+    "cost": 85000,
+    "icon": "signal",
+    "requiresRegions": 3,
+    "requires": [
+      "customs_union",
+      "maglev"
+    ],
+    "description": "Every train knows where every other train is. Headways shrink to nothing.",
+    "effects": [
+      {
+        "stat": "processing",
+        "value": 1.25
+      },
+      {
+        "stat": "trainAcceleration",
+        "value": 1.2
+      },
+      {
+        "stat": "longRouteSpeed",
+        "value": 1.1
+      }
+    ]
+  },
+  {
+    "id": "world_railway",
+    "name": "One World Railway",
+    "tier": 7,
+    "cost": 160000,
+    "icon": "crown",
+    "requiresRegions": 5,
+    "requires": [
+      "megacities",
+      "quantum_signalling",
+      "global_logistics"
+    ],
+    "description": "The atlas runs on your timetable.",
+    "effects": [
+      {
+        "stat": "fare",
+        "value": 1.15
+      },
+      {
+        "stat": "demand",
+        "value": 1.15
+      },
+      {
+        "stat": "research",
+        "value": 1.3
+      }
+    ]
   }
 ]

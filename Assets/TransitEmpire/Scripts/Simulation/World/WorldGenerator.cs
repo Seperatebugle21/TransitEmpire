@@ -27,7 +27,12 @@ namespace TransitEmpire.Simulation
             public float Ruggedness;
         }
 
-        public static WorldMap Generate(int seed, WorldConfig cfg, IReadOnlyList<string> continentNames)
+        /// <summary>
+        /// Generates one region-sized world. The climate biases shift a whole country warmer/colder
+        /// or wetter/drier; with both at zero the result is exactly the classic single world.
+        /// </summary>
+        public static WorldMap Generate(int seed, WorldConfig cfg, IReadOnlyList<string> continentNames,
+            float temperatureBias = 0f, float moistureBias = 0f)
         {
             var map = new WorldMap
             {
@@ -53,11 +58,19 @@ namespace TransitEmpire.Simulation
             for (int pass = 0; pass < 4 && GrowSmallContinents(map, shapes); pass++) ShapeTerrain(map, shapes, seed);
             ComputeCoastDistance(map);
             ComputeMainland(map);
-            ComputeClimate(map, shapes, seed);
+            ComputeClimate(map, shapes, seed, temperatureBias, moistureBias);
             AssignBiomes(map);
             TraceRivers(map, new Rng(MathUtil.Hash(seed, 0x2177)));
             BuildContinents(map, shapes, continentNames, new Rng(MathUtil.Hash(seed, 0x0C0A)));
             PlaceSites(map, cfg, new Rng(MathUtil.Hash(seed, 0x5173)));
+            map.Regions.Add(new Region
+            {
+                Id = 0,
+                MinX = 0f, MinY = 0f, MaxX = map.Width, MaxY = map.Height,
+                FirstContinent = 0, ContinentCount = map.Continents.Count,
+                FirstSite = 0, SiteCount = map.Sites.Count,
+                TemperatureBias = temperatureBias, MoistureBias = moistureBias,
+            });
             return map;
         }
 
@@ -311,7 +324,7 @@ namespace TransitEmpire.Simulation
             }
         }
 
-        private static void ComputeClimate(WorldMap map, List<ContinentShape> shapes, int seed)
+        private static void ComputeClimate(WorldMap map, List<ContinentShape> shapes, int seed, float regionTemp, float regionMoist)
         {
             var moistNoise = new Noise(MathUtil.Hash(seed, 5));
             var tempNoise = new Noise(MathUtil.Hash(seed, 6));
@@ -335,9 +348,9 @@ namespace TransitEmpire.Simulation
                         }
                     }
                     float e = Math.Max(0f, map.Elevation[i]);
-                    float t = 0.92f - latitude * 0.82f + tempBias + tempNoise.Fbm(p.x / 1300f, p.y / 1300f, 3) * 0.12f - e * 0.32f;
+                    float t = 0.92f - latitude * 0.82f + tempBias + tempNoise.Fbm(p.x / 1300f, p.y / 1300f, 3) * 0.12f - e * 0.32f + regionTemp;
                     float coastal = MathUtil.Exp(-map.CoastDistance[i] / 5f) * 0.22f;
-                    float m = 0.5f + moistNoise.Fbm(p.x / 820f, p.y / 820f, 4) * 0.5f + moistBias + coastal;
+                    float m = 0.5f + moistNoise.Fbm(p.x / 820f, p.y / 820f, 4) * 0.5f + moistBias + coastal + regionMoist;
                     map.Temperature[i] = MathUtil.Clamp01(t);
                     map.Moisture[i] = MathUtil.Clamp01(m);
                 }

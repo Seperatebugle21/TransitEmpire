@@ -25,9 +25,34 @@ namespace TransitEmpire.Simulation
         Highland = 1 << 7,
     }
 
+    /// <summary>
+    /// A country of the atlas: a full generated sub-world with its own continents and sites.
+    /// Region 0 is the home country (the original world, unchanged); the others are opened
+    /// one by one in <see cref="Id"/> order once the player has progressed far enough.
+    /// </summary>
+    public sealed class Region
+    {
+        public int Id;
+        public string Name;
+        public int Column, Row;
+        public float MinX, MinY, MaxX, MaxY;
+        public int FirstContinent, ContinentCount;
+        public int FirstSite, SiteCount;
+        /// <summary>Fare and station-upgrade price multiplier (1 at home, higher further out).</summary>
+        public float Wealth = 1f;
+        /// <summary>Architecture style used by station dioramas (0 = home style).</summary>
+        public int Style;
+        public float TemperatureBias, MoistureBias;
+
+        public Vec2 Center => new Vec2((MinX + MaxX) * 0.5f, (MinY + MaxY) * 0.5f);
+        public bool Contains(Vec2 p) => p.x >= MinX && p.x < MaxX && p.y >= MinY && p.y < MaxY;
+        public bool OwnsContinent(int id) => id >= FirstContinent && id < FirstContinent + ContinentCount;
+    }
+
     public sealed class Continent
     {
         public int Id;
+        public int RegionId;
         public string Name;
         public Climate Climate;
         public Vec2 Center;
@@ -70,8 +95,14 @@ namespace TransitEmpire.Simulation
     public sealed class WorldMap
     {
         public int Seed;
+        /// <summary>Total size of the map in km (all regions).</summary>
         public float Width;
         public float Height;
+        /// <summary>World position of the grid's first cell corner. The home region always starts
+        /// at (0, 0); further regions extend into negative coordinates as well.</summary>
+        public float MinX, MinY;
+        /// <summary>Cell offset of world (0, 0) inside the grid (see <see cref="MinX"/>).</summary>
+        public int OriginCellX, OriginCellY;
         public int GridWidth;
         public int GridHeight;
         public float CellSize;
@@ -90,12 +121,29 @@ namespace TransitEmpire.Simulation
         public readonly List<Continent> Continents = new List<Continent>();
         public readonly List<CitySite> Sites = new List<CitySite>();
         public readonly List<River> Rivers = new List<River>();
+        public readonly List<Region> Regions = new List<Region>();
+
+        public float MaxX => MinX + Width;
+        public float MaxY => MinY + Height;
+
+        public Region RegionOfContinent(int continentId) =>
+            continentId >= 0 && continentId < Continents.Count && Continents[continentId].RegionId < Regions.Count
+                ? Regions[Continents[continentId].RegionId] : (Regions.Count > 0 ? Regions[0] : null);
+
+        public Region RegionAt(Vec2 p)
+        {
+            foreach (Region r in Regions) if (r.Contains(p)) return r;
+            return null;
+        }
+
+        /// <summary>Fare and price multiplier of the country a continent belongs to.</summary>
+        public float WealthOf(int continentId) => RegionOfContinent(continentId)?.Wealth ?? 1f;
 
         public const byte NoContinent = 255;
 
         public int Index(int gx, int gy) => gy * GridWidth + gx;
 
-        public bool InBounds(Vec2 p) => p.x >= 0f && p.y >= 0f && p.x <= Width && p.y <= Height;
+        public bool InBounds(Vec2 p) => p.x >= MinX && p.y >= MinY && p.x <= MinX + Width && p.y <= MinY + Height;
 
         /// <summary>Bicubic (Catmull-Rom) elevation: smooth coastlines without grid artefacts.
         /// The renderer uses this exact function, so painted coasts match gameplay land checks.</summary>
@@ -107,16 +155,16 @@ namespace TransitEmpire.Simulation
 
         public int ContinentAt(Vec2 p)
         {
-            int gx = MathUtil.Clamp((int)(p.x / CellSize), 0, GridWidth - 1);
-            int gy = MathUtil.Clamp((int)(p.y / CellSize), 0, GridHeight - 1);
+            int gx = MathUtil.Clamp((int)Math.Floor(p.x / CellSize) + OriginCellX, 0, GridWidth - 1);
+            int gy = MathUtil.Clamp((int)Math.Floor(p.y / CellSize) + OriginCellY, 0, GridHeight - 1);
             byte id = ContinentIds[Index(gx, gy)];
             return id == NoContinent ? -1 : id;
         }
 
         public Biome BiomeAt(Vec2 p)
         {
-            int gx = MathUtil.Clamp((int)(p.x / CellSize), 0, GridWidth - 1);
-            int gy = MathUtil.Clamp((int)(p.y / CellSize), 0, GridHeight - 1);
+            int gx = MathUtil.Clamp((int)Math.Floor(p.x / CellSize) + OriginCellX, 0, GridWidth - 1);
+            int gy = MathUtil.Clamp((int)Math.Floor(p.y / CellSize) + OriginCellY, 0, GridHeight - 1);
             return Biomes[Index(gx, gy)];
         }
 
@@ -129,6 +177,9 @@ namespace TransitEmpire.Simulation
             int y0 = (int)Math.Floor(fy);
             float tx = fx - x0;
             float ty = fy - y0;
+            // Offset after the fraction is taken so the home region samples bit-identically.
+            x0 += OriginCellX;
+            y0 += OriginCellY;
             int x1 = MathUtil.Clamp(x0 + 1, 0, GridWidth - 1);
             int y1 = MathUtil.Clamp(y0 + 1, 0, GridHeight - 1);
             x0 = MathUtil.Clamp(x0, 0, GridWidth - 1);
@@ -147,6 +198,8 @@ namespace TransitEmpire.Simulation
             int xi = (int)Math.Floor(fx);
             int yi = (int)Math.Floor(fy);
             float tx = fx - xi, ty = fy - yi;
+            xi += OriginCellX;
+            yi += OriginCellY;
             float result = 0f;
             for (int j = -1; j <= 2; j++)
             {

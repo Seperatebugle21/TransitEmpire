@@ -34,32 +34,39 @@ namespace TransitEmpire.Game
             _renderer = new FogRenderer(world, width);
             Texture2D noise = sprites.ToTexture(AtmosphereTextures.MistTile(128, world.Seed), "fog_noise", FilterMode.Bilinear, TextureWrapMode.Repeat);
             _material = MaterialLibrary.CreateMist(noise);
+            if (_material != null)
+            {
+                // Keep the mist's look (≈1000 km swirls drifting slowly) however large the atlas is.
+                float k = _renderer.SpanX / 6400f;
+                _material.SetFloat("_NoiseScale", 6f * k);
+                _material.SetVector("_Drift", new Vector4(0.006f, 0.003f, -0.004f, 0.005f) / k);
+            }
         }
 
         /// <summary>Renders the mask synchronously-in-a-task (used during the loading screen).</summary>
-        public IEnumerator Build(IReadOnlyList<Station> stations, Func<int, bool> unlocked)
+        public IEnumerator Build(IReadOnlyList<Station> stations, Func<int, bool> unlocked, Func<int, bool> regions)
         {
             byte[] rgba = null;
             Station[] snapshot = Snapshot(stations);
-            Task task = Task.Run(() => rgba = _renderer.Render(snapshot, unlocked).ToRgba32());
+            Task task = Task.Run(() => rgba = _renderer.Render(snapshot, unlocked, regions).ToRgba32());
             while (!task.IsCompleted) yield return null;
             if (task.Exception != null) Debug.LogException(task.Exception);
             else _current = CreateRenderer(rgba, 1f);
         }
 
         /// <summary>Re-renders the fog in the background and crossfades to it.</summary>
-        public void Refresh(MonoBehaviour host, IReadOnlyList<Station> stations, Func<int, bool> unlocked, float fade = 2.2f)
+        public void Refresh(MonoBehaviour host, IReadOnlyList<Station> stations, Func<int, bool> unlocked, Func<int, bool> regions, float fade = 2.2f)
         {
             if (_busy) { _pending = true; return; }
-            host.StartCoroutine(RefreshRoutine(host, stations, unlocked, fade));
+            host.StartCoroutine(RefreshRoutine(host, stations, unlocked, regions, fade));
         }
 
-        private IEnumerator RefreshRoutine(MonoBehaviour host, IReadOnlyList<Station> stations, Func<int, bool> unlocked, float fade)
+        private IEnumerator RefreshRoutine(MonoBehaviour host, IReadOnlyList<Station> stations, Func<int, bool> unlocked, Func<int, bool> regions, float fade)
         {
             _busy = true;
             byte[] rgba = null;
             Station[] snapshot = Snapshot(stations);
-            Task task = Task.Run(() => rgba = _renderer.Render(snapshot, unlocked).ToRgba32());
+            Task task = Task.Run(() => rgba = _renderer.Render(snapshot, unlocked, regions).ToRgba32());
             while (!task.IsCompleted) yield return null;
             if (task.Exception != null)
             {
@@ -84,7 +91,7 @@ namespace TransitEmpire.Game
             if (_pending)
             {
                 _pending = false;
-                Refresh(host, stations, unlocked, fade);
+                Refresh(host, stations, unlocked, regions, fade);
             }
         }
 
@@ -98,9 +105,10 @@ namespace TransitEmpire.Game
         private SpriteRenderer CreateRenderer(byte[] rgba, float alpha)
         {
             Texture2D tex = _sprites.ToTexture(rgba, _renderer.Width, _renderer.Height, "fog");
-            float ppu = _renderer.Width / _world.Width;
+            float ppu = 1f / _renderer.KmPerPx;
             Sprite sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), Vector2.zero, ppu, 0, SpriteMeshType.FullRect);
             SpriteRenderer sr = MapUtil.CreateSprite("Fog Mask", _root, sprite, MapSorting.Fog, new Color(1f, 1f, 1f, alpha));
+            sr.transform.position = new Vector3(_renderer.X0, _renderer.Y0, 0f);
             if (_material != null) sr.sharedMaterial = _material;
             return sr;
         }

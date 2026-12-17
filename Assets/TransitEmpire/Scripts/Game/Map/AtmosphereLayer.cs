@@ -42,6 +42,8 @@ namespace TransitEmpire.Game
             public float Phase, Rate;
         }
         private readonly SpriteRenderer _grain, _night, _vignette, _backdrop;
+        /// <summary>The opened part of the atlas: clouds and birds roam here.</summary>
+        public Rect Area;
         private readonly System.Random _random;
 
         private static readonly Color NightColor = Conversions.Hex("#03070D");
@@ -55,8 +57,9 @@ namespace TransitEmpire.Game
 
             Sprite backdrop = sprites.Get("map_backdrop", () => AtmosphereTextures.Backdrop(256, world.Seed), 100f);
             _backdrop = MapUtil.CreateSprite("Backdrop", _root, backdrop, MapSorting.Backdrop, Color.white);
-            _backdrop.transform.position = new Vector3(world.Width * 0.5f, world.Height * 0.5f, 0f);
-            _backdrop.transform.localScale = new Vector3(world.Width * 3f / 2.56f, world.Height * 3f / 2.56f, 1f);
+            _backdrop.transform.position = new Vector3(world.MinX + world.Width * 0.5f, world.MinY + world.Height * 0.5f, 0f);
+            _backdrop.transform.localScale = new Vector3(world.Width * 1.8f / 2.56f, world.Height * 2.2f / 2.56f, 1f);
+            Area = new Rect(0f, 0f, world.Regions.Count > 0 ? world.Regions[0].MaxX : world.Width, world.Regions.Count > 0 ? world.Regions[0].MaxY : world.Height);
 
             Sprite grain = sprites.Get("map_grain", () => SpriteLibrary.Grain(256, world.Seed), 100f, default, FilterMode.Bilinear, TextureWrapMode.Repeat);
             _grain = MapUtil.CreateSprite("Grain", _root, grain, MapSorting.Grain, new Color(1f, 1f, 1f, 0f));
@@ -64,8 +67,7 @@ namespace TransitEmpire.Game
             _grain.tileMode = SpriteTileMode.Continuous;
             // Each tile covers 64 km so the grain adds texture when the terrain is magnified.
             _grain.transform.localScale = Vector3.one * (64f / 2.56f);
-            _grain.size = new Vector2(world.Width, world.Height) / (64f / 2.56f);
-            _grain.transform.position = new Vector3(world.Width * 0.5f, world.Height * 0.5f, 0f);
+            _grain.size = new Vector2(2.56f * 4f, 2.56f * 4f);
 
             int cloudCount = lowPower ? 5 : 9;
             _clouds = new Cloud[cloudCount];
@@ -75,7 +77,7 @@ namespace TransitEmpire.Game
                 var c = new Cloud
                 {
                     Renderer = MapUtil.CreateSprite("Cloud", _root, cs, MapSorting.Clouds, new Color(1f, 1f, 1f, 0f)),
-                    Anchor = new Vector2((float)_random.NextDouble() * world.Width, (float)_random.NextDouble() * world.Height),
+                    Anchor = new Vector2(Area.xMin + (float)_random.NextDouble() * Area.width, Area.yMin + (float)_random.NextDouble() * Area.height),
                     Speed = 6f + (float)_random.NextDouble() * 8f,
                     Depth = 0.12f + (float)_random.NextDouble() * 0.18f,
                     Alpha = 0.18f + (float)_random.NextDouble() * 0.2f,
@@ -131,6 +133,13 @@ namespace TransitEmpire.Game
             float h = cam.Size * 2f, w = h * cam.Cam.aspect;
             float zoomT = cam.ZoomT;
 
+            // Paper grain follows the camera, snapped to its 64 km tiles so it stays fixed to the ground.
+            int tilesX = Mathf.Min(64, Mathf.CeilToInt(w / 64f) + 2), tilesY = Mathf.Min(64, Mathf.CeilToInt(h / 64f) + 2);
+            var grainSize = new Vector2(tilesX * 2.56f, tilesY * 2.56f);
+            if (_grain.size != grainSize) _grain.size = grainSize;
+            _grain.transform.position = new Vector3(Mathf.Round(camPos.x / 64f) * 64f + (tilesX % 2) * 32f, Mathf.Round(camPos.y / 64f) * 64f + (tilesY % 2) * 32f, 0f);
+            _grain.enabled = zoomT < 0.62f && cam.DeepZoomT < 0.98f && tilesX < 64;
+
             // Screen-attached overlays.
             _night.transform.position = new Vector3(camPos.x, camPos.y, 0f);
             _night.transform.localScale = new Vector3(w * 1.1f, h * 1.1f, 1f); // fx_white is 1 unit at ppu 4
@@ -140,16 +149,18 @@ namespace TransitEmpire.Game
             _vignette.transform.position = _night.transform.position;
             _vignette.transform.localScale = new Vector3(w / 2.56f, h / 2.56f, 1f);
 
-            _grain.color = new Color(1f, 1f, 1f, Mathf.Lerp(0.22f, 0f, zoomT * 1.6f));
+            _grain.color = new Color(1f, 1f, 1f, Mathf.Lerp(0.22f, 0f, zoomT * 1.6f) * (1f - cam.DeepZoomT));
 
             // Clouds live on a plane above the map: they shift against the camera (parallax),
             // drift with the wind and fade out as you zoom in through them.
             float cloudAlpha = Mathf.InverseLerp(0.25f, 0.65f, zoomT);
-            Vector2 center = new Vector2(_world.Width, _world.Height) * 0.5f;
+            Vector2 center = Area.center;
             foreach (Cloud c in _clouds)
             {
                 c.Anchor.x += c.Speed * dt;
-                if (c.Anchor.x > _world.Width + 900f) c.Anchor.x = -900f;
+                if (c.Anchor.x > Area.xMax + 900f) c.Anchor.x = Area.xMin - 900f;
+                if (c.Anchor.y < Area.yMin - 900f || c.Anchor.y > Area.yMax + 900f)
+                    c.Anchor.y = Area.yMin + (float)_random.NextDouble() * Area.height;
                 Vector2 p = c.Anchor - (camPos - center) * c.Depth;
                 c.Renderer.transform.position = new Vector3(p.x, p.y, 0f);
                 c.Renderer.color = new Color(0.78f, 0.86f, 0.92f, c.Alpha * cloudAlpha * (1f - night * 0.4f));
