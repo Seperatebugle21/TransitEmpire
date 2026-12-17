@@ -25,6 +25,8 @@ namespace TransitEmpire.Procedural
         public float[] PlatformTops;
         /// <summary>Normalised positions of the shed's hanging lamps (for live light halos).</summary>
         public Vec2[] Lamps = Array.Empty<Vec2>();
+        /// <summary>Normalised centres of unlit windows in the city layer that light up at dusk.</summary>
+        public Vec2[] Windows = Array.Empty<Vec2>();
         /// <summary>Normalised position of the moon in the sky layer.</summary>
         public Vec2 Moon;
     }
@@ -48,15 +50,18 @@ namespace TransitEmpire.Procedural
         {
             var rng = new Rng(seed);
             var lamps = new List<Vec2>();
+            var windows = new List<Vec2>();
             var layers = new DioramaLayers
             {
                 Sky = RenderSky(width, height, rng, out Vec2 moon),
                 Far = RenderFar(width, height, features, new Rng(MathUtil.Hash(seed, 1))),
                 Mid = RenderMid(width, height, features, new Rng(MathUtil.Hash(seed, 2))),
-                City = RenderCity(width, height, theme, features, new Rng(MathUtil.Hash(seed, 3))),
+                City = RenderCity(width, height, theme, features, new Rng(MathUtil.Hash(seed, 3)), windows),
                 Shed = RenderShed(width, height, new Rng(MathUtil.Hash(seed, 4)), lamps),
             };
             layers.Moon = new Vec2(moon.x / width, moon.y / height);
+            layers.Windows = new Vec2[windows.Count];
+            for (int i = 0; i < windows.Count; i++) layers.Windows[i] = new Vec2(windows[i].x / width, windows[i].y / height);
             layers.Lamps = new Vec2[lamps.Count];
             for (int i = 0; i < lamps.Count; i++) layers.Lamps[i] = new Vec2(lamps[i].x / width, lamps[i].y / height);
             layers.Platform = RenderPlatform(width, height, Math.Max(1, Math.Min(3, platforms)), out layers.TrackHeights, out layers.TrackScales, out layers.PlatformTops);
@@ -215,7 +220,7 @@ namespace TransitEmpire.Procedural
 
         // ------------------------------------------------------------------ city
 
-        private static Image RenderCity(int w, int h, string theme, SiteFeature f, Rng rng)
+        private static Image RenderCity(int w, int h, string theme, SiteFeature f, Rng rng, List<Vec2> windows)
         {
             var img = new Image(w, h);
             var p = new Painter(img);
@@ -231,7 +236,7 @@ namespace TransitEmpire.Procedural
                 Style(theme, rng, h, out bw, out bh);
                 if (Math.Abs(x + bw * 0.5f - landmarkX) < w * 0.07f) { x += bw * 0.6f; continue; }
                 Rgba c = Rgba.Lerp(CityColor, Haze, rng.Range(0f, 0.12f));
-                Building(p, lp, theme, x, ground, bw, bh, c, rng);
+                Building(p, lp, theme, x, ground, bw, bh, c, rng, windows);
                 x += bw + rng.Range(-bw * 0.1f, bw * 0.35f);
             }
             Landmark(p, lp, theme, landmarkX, ground, h, rng);
@@ -258,7 +263,7 @@ namespace TransitEmpire.Procedural
             }
         }
 
-        private static void Building(Painter p, Painter lights, string theme, float x, float ground, float bw, float bh, Rgba c, Rng rng)
+        private static void Building(Painter p, Painter lights, string theme, float x, float ground, float bw, float bh, Rgba c, Rng rng, List<Vec2> windows)
         {
             float top = ground + bh;
             switch (theme)
@@ -306,6 +311,12 @@ namespace TransitEmpire.Procedural
                         Rgba lc = warm.WithAlpha(rng.Range(0.45f, 0.95f));
                         p.Rect(wx, wy, wx + ww, wy + wh, lc);
                         lights.Rect(wx - 2, wy - 2, wx + ww + 2, wy + wh + 2, lc.WithAlpha(0.5f));
+                    }
+                    else if (windows != null && windows.Count < 320 && rng.Chance(0.3f))
+                    {
+                        // Dark now; switched on live as evening falls.
+                        p.Rect(wx, wy, wx + ww, wy + wh, Rgba.Hex("#141E27"));
+                        windows.Add(new Vec2(wx + ww * 0.5f, wy + wh * 0.5f));
                     }
         }
 
@@ -473,43 +484,126 @@ namespace TransitEmpire.Procedural
 
         // ------------------------------------------------------------------ actors
 
-        /// <summary>Side-view locomotive silhouette (nose to the right) with warm windows and a lamp.</summary>
-        public static Image LocomotiveSide(int length = 300, int height = 96)
+        /// <summary>
+        /// Side-view locomotive (nose to the right) for a fleet generation: 0 the first engines,
+        /// 1 diesel (exhaust stack, grille), 2 electric (pantograph), 3 the streamlined Silver
+        /// Arrow and 4 the wheel-less maglev with a glow beneath it.
+        /// </summary>
+        public static Image LocomotiveSide(int model = 0, int length = 300, int height = 96)
         {
             var img = new Image(length, height);
             var p = new Painter(img);
-            float body0 = height * 0.18f, body1 = height * 0.82f;
-            p.Polygon(new[]
+            float body0 = height * 0.18f, body1 = height * 0.82f, mid = body0 + (body1 - body0) * 0.5f;
+            Rgba dark = Rgba.Hex("#0B1219"), silver = Rgba.Hex("#55636E"), wheel = Rgba.Hex("#06090D");
+            switch (model)
             {
-                new Vec2(4, body0), new Vec2(length - 30, body0), new Vec2(length - 4, body0 + (body1 - body0) * 0.35f),
-                new Vec2(length - 46, body1), new Vec2(4, body1),
-            }, Rgba.Hex("#0B1219"));
-            p.Line(4, body1 - 3, length - 48, body1 - 3, 2f, Palette.PaleInk.WithAlpha(0.45f));
-            p.Rect(length * 0.1f, body0 + 10, length - 60, body0 + 13, Palette.PaleInk.WithAlpha(0.25f));
-            for (int i = 0; i < 4; i++) p.RoundedRect(24 + i * 36, body0 + (body1 - body0) * 0.5f, 48 + i * 36, body1 - 14, 3, Palette.Lantern.WithAlpha(0.5f));
-            p.Polygon(new[] { new Vec2(length - 60, body0 + (body1 - body0) * 0.5f), new Vec2(length - 30, body0 + (body1 - body0) * 0.5f), new Vec2(length - 48, body1 - 10), new Vec2(length - 60, body1 - 10) }, Palette.Moonlight.WithAlpha(0.35f));
-            for (int i = 0; i < 4; i++) p.Circle(30 + i * ((length - 90) / 3f), body0 - 2, 11, Rgba.Hex("#06090D"));
+                case 3:
+                {
+                    // Long streamlined nose and a silver body with a dark window band.
+                    var pts = new List<Vec2> { new Vec2(4, body0), new Vec2(length - 70, body0) };
+                    for (int i = 0; i <= 12; i++)
+                    {
+                        float t = i / 12f;
+                        float x = length - 70 + t * 66f;
+                        pts.Add(new Vec2(x, body0 + (float)Math.Sin(t * Math.PI * 0.5) * (body1 - body0) * 0.55f));
+                    }
+                    pts.Add(new Vec2(length - 90, body1 - 4));
+                    pts.Add(new Vec2(4, body1 - 4));
+                    p.Polygon(pts, silver);
+                    p.Rect(4, body0 + 6, length - 60, body0 + 10, Palette.Lantern.WithAlpha(0.55f));
+                    p.Rect(10, mid, length - 110, body1 - 16, dark.WithAlpha(0.9f));
+                    for (int i = 0; i < 5; i++) p.RoundedRect(18 + i * 34, mid + 4, 42 + i * 34, body1 - 20, 3, Palette.Lantern.WithAlpha(0.55f));
+                    p.Polygon(new[] { new Vec2(length - 104, mid + 2), new Vec2(length - 62, mid + 2), new Vec2(length - 84, body1 - 12), new Vec2(length - 104, body1 - 12) }, Palette.Moonlight.WithAlpha(0.45f));
+                    for (int i = 0; i < 3; i++) p.Circle(34 + i * 70, body0 - 2, 10, wheel);
+                    break;
+                }
+                case 4:
+                {
+                    // Floating maglev: low, smooth, a continuous window band and no wheels.
+                    float b0 = body0 + 6;
+                    var pts = new List<Vec2> { new Vec2(6, b0) };
+                    for (int i = 0; i <= 14; i++)
+                    {
+                        float t = i / 14f;
+                        pts.Add(new Vec2(length - 90 + t * 86f, b0 + (float)Math.Sin(t * Math.PI * 0.5) * (body1 - b0) * 0.5f));
+                    }
+                    pts.Add(new Vec2(length - 110, body1 - 6));
+                    pts.Add(new Vec2(14, body1 - 6));
+                    pts.Add(new Vec2(6, body1 - 14));
+                    p.Polygon(pts, Rgba.Hex("#6E7E8A"));
+                    p.Rect(14, mid + 2, length - 120, body1 - 16, Palette.Moonlight.WithAlpha(0.5f));
+                    p.Rect(6, b0, length - 40, b0 + 4, Palette.Moonlight.WithAlpha(0.8f));
+                    p.Glow(length * 0.45f, b0 - 4, length * 0.35f, Palette.Moonlight, 0.35f);
+                    break;
+                }
+                default:
+                {
+                    p.Polygon(new[]
+                    {
+                        new Vec2(4, body0), new Vec2(length - 30, body0), new Vec2(length - 4, body0 + (body1 - body0) * 0.35f),
+                        new Vec2(length - 46, body1), new Vec2(4, body1),
+                    }, model == 2 ? Rgba.Hex("#14202A") : dark);
+                    p.Line(4, body1 - 3, length - 48, body1 - 3, 2f, Palette.PaleInk.WithAlpha(0.45f));
+                    Rgba stripe = model == 1 ? Rgba.Hex("#7A3E2E") : (model == 2 ? Rgba.Hex("#3F6A84") : Palette.PaleInk.WithAlpha(0.25f));
+                    p.Rect(length * 0.1f, body0 + 10, length - 60, body0 + 14, stripe);
+                    for (int i = 0; i < 4; i++) p.RoundedRect(24 + i * 36, mid, 48 + i * 36, body1 - 14, 3, Palette.Lantern.WithAlpha(0.5f));
+                    p.Polygon(new[] { new Vec2(length - 60, mid), new Vec2(length - 30, mid), new Vec2(length - 48, body1 - 10), new Vec2(length - 60, body1 - 10) }, Palette.Moonlight.WithAlpha(0.35f));
+                    for (int i = 0; i < 4; i++) p.Circle(30 + i * ((length - 90) / 3f), body0 - 2, 11, wheel);
+                    if (model == 0)
+                    {
+                        // A short chimney: the first engines still breathe steam.
+                        p.Rect(length * 0.62f, body1, length * 0.62f + 14, body1 + 12, dark);
+                        p.Rect(length * 0.62f - 3, body1 + 10, length * 0.62f + 17, body1 + 15, dark);
+                    }
+                    else if (model == 1)
+                    {
+                        p.Rect(length * 0.55f, body1, length * 0.55f + 10, body1 + 8, dark);
+                        for (int i = 0; i < 4; i++) p.Line(length * 0.18f + i * 9, body0 + 20, length * 0.18f + i * 9, mid - 4, 2f, Palette.PaleInk.WithAlpha(0.3f));
+                    }
+                    else if (model == 2)
+                    {
+                        // Pantograph: a diamond of thin struts up to the wire.
+                        float px = length * 0.42f, top = height - 3f;
+                        p.Line(px - 22, body1, px, top - 6, 2f, dark);
+                        p.Line(px + 22, body1, px, top - 6, 2f, dark);
+                        p.Line(px - 26, top - 4, px + 26, top - 4, 3f, dark);
+                    }
+                    break;
+                }
+            }
             p.Glow(length - 8, body0 + 14, 40, Palette.Lantern, 0.9f);
             p.Circle(length - 8, body0 + 14, 4, Rgba.Lerp(Palette.Lantern, Rgba.White, 0.5f));
             return img;
         }
 
-        public static Image CarriageSide(int length = 260, int height = 96)
+        public static Image CarriageSide(int model = 0, int length = 260, int height = 96)
         {
             var img = new Image(length, height);
             var p = new Painter(img);
-            float body0 = height * 0.18f, body1 = height * 0.78f;
-            p.RoundedRect(6, body0, length - 6, body1, 8, Rgba.Hex("#0B1219"));
+            bool modern = model >= 3, maglev = model >= 4;
+            float body0 = height * (maglev ? 0.24f : 0.18f), body1 = height * 0.78f;
+            Rgba body = maglev ? Rgba.Hex("#6E7E8A") : (modern ? Rgba.Hex("#55636E") : Rgba.Hex("#0B1219"));
+            p.RoundedRect(6, body0, length - 6, body1, modern ? 12 : 8, body);
             p.Line(10, body1 - 3, length - 10, body1 - 3, 2f, Palette.PaleInk.WithAlpha(0.4f));
+            if (modern)
+            {
+                p.Rect(10, body0 + (body1 - body0) * 0.4f, length - 10, body1 - 10, Rgba.Hex("#0B1219").WithAlpha(0.85f));
+                p.Rect(6, body0 + 4, length - 6, body0 + 8, (maglev ? Palette.Moonlight : Palette.Lantern).WithAlpha(0.6f));
+            }
             for (int i = 0; i < 6; i++)
             {
                 float x = 22 + i * ((length - 44) / 6f);
                 p.RoundedRect(x, body0 + (body1 - body0) * 0.42f, x + 26, body1 - 12, 3, Palette.Lantern.WithAlpha(0.35f + (i % 3) * 0.12f));
             }
-            p.Circle(36, body0 - 2, 10, Rgba.Hex("#06090D"));
-            p.Circle(70, body0 - 2, 10, Rgba.Hex("#06090D"));
-            p.Circle(length - 70, body0 - 2, 10, Rgba.Hex("#06090D"));
-            p.Circle(length - 36, body0 - 2, 10, Rgba.Hex("#06090D"));
+            if (maglev) p.Glow(length * 0.5f, body0 - 4, length * 0.45f, Palette.Moonlight, 0.3f);
+            else
+            {
+                Rgba wheel = Rgba.Hex("#06090D");
+                p.Circle(36, body0 - 2, 10, wheel);
+                p.Circle(70, body0 - 2, 10, wheel);
+                p.Circle(length - 70, body0 - 2, 10, wheel);
+                p.Circle(length - 36, body0 - 2, 10, wheel);
+            }
             return img;
         }
 

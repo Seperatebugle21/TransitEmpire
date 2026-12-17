@@ -20,6 +20,9 @@ namespace TransitEmpire.Verify
             t.Add(("Players can build their own lines", LinesWork));
             t.Add(("Legacy bonus carries into a new railway", LegacyWorks));
             t.Add(("Progression survives save and load", ProgressionSaves));
+            t.Add(("Decisions are posed, cost money and apply effects", DecisionsWork));
+            t.Add(("Landmarks take slots and change the city", LandmarksWork));
+            t.Add(("Statistics record income history and sources", StatisticsWork));
         }
 
         private static GameSimulation Network(int seed, int cities)
@@ -278,6 +281,106 @@ namespace TransitEmpire.Verify
             var fromOld = GameSimulation.Load(sim.Data, legacySave, Now, out _);
             Assert.Equal(3, fromOld.Contracts.Active.Count, "Old saves get a fresh contract board");
             Assert.True(fromOld.Research.Current >= 0, "Old saves start researching");
+        }
+    
+        private static void DecisionsWork()
+        {
+            var sim = Network(4040, 4);
+            GameData d = sim.Data;
+            Assert.True(d.Decisions.Count >= 12, "Plenty of decisions");
+            foreach (DecisionDefinition def in d.Decisions)
+            {
+                Assert.True(def.options.Count >= 2, $"{def.id} offers a choice");
+                Assert.True(!string.IsNullOrEmpty(def.title) && !string.IsNullOrEmpty(def.body), $"{def.id} has text");
+                if (def.body.Contains("{city}")) Assert.True(def.target == "station", $"{def.id} names a city, so it must target one");
+            }
+            int posed = 0;
+            sim.DecisionPosed += p => posed++;
+            sim.FastForward(d.Balance.progression.decisions.firstDelay + 5f);
+            Assert.True(posed == 1 && sim.Decisions.Pending != null, "A decision is posed after the first delay");
+            string text = DecisionSystem.Fill(sim.Decisions.Pending.Definition.body, sim, sim.Decisions.Pending.StationId);
+            Assert.True(!text.Contains("{city}"), "City names are filled in");
+            float before = sim.Decisions.TimeToNext;
+            sim.FastForward(30f);
+            Assert.True(Math.Abs(sim.Decisions.TimeToNext - before) < 0.01f, "The timer waits while a decision is open");
+
+            // Lantern festival: paying raises demand at that city only.
+            sim.Decisions.Dismiss();
+            var rng = new Rng(3);
+            Assert.True(sim.Decisions.Pose(sim, rng, d.DecisionIndex("lantern_festival")), "Pose a specific decision");
+            int city = sim.Decisions.Pending.StationId;
+            Station target = sim.Network.Stations[city];
+            Station other = sim.Network.Stations[(city + 1) % sim.Network.Stations.Count];
+            float demandTarget = sim.Passengers.SpawnRate(target), demandOther = sim.Passengers.SpawnRate(other);
+            double cost = sim.Decisions.OptionCost(0);
+            sim.GrantMoney(cost + 10);
+            double money = sim.Money;
+            Assert.True(sim.TryResolveDecision(0, out DecisionOutcome outcome) && outcome.Success, "The option is taken");
+            Assert.True(Math.Abs(money - cost - sim.Money) < 0.01, "The option's cost is paid");
+            Assert.True(sim.Passengers.SpawnRate(target) > demandTarget * 1.5f, "The festival city gets more travellers");
+            Assert.True(Math.Abs(sim.Passengers.SpawnRate(other) - demandOther) < demandOther * 0.05f, "Other cities are unaffected");
+            Assert.True(sim.Decisions.Pending == null, "The decision is closed");
+            SaveData save = sim.CreateSave(Now);
+            var loaded = GameSimulation.Load(d, SaveSerializer.Deserialize(SaveSerializer.Serialize(save)), Now, out _);
+            Assert.True(loaded.Passengers.SpawnRate(loaded.Network.Stations[city]) > demandTarget * 1.5f, "Timed effects survive a reload");
+            sim.FastForward(260f);
+            Assert.True(sim.Passengers.SpawnRate(target) < demandTarget * 1.3f, "Timed effects wear off");
+
+            // Mayor's roads: permanent growth.
+            sim.Decisions.Dismiss();
+            sim.Decisions.Pose(sim, rng, d.DecisionIndex("mayor_road"));
+            Station grown = sim.Network.Stations[sim.Decisions.Pending.StationId];
+            float pop = grown.BasePopulation;
+            sim.GrantMoney(1e7);
+            sim.TryResolveDecision(0, out _);
+            Assert.True(grown.BasePopulation > pop * 1.1f, "Paving the roads grows the city for good");
+            // Unanswered decisions lapse.
+            sim.Decisions.Pose(sim, rng, d.DecisionIndex("newspaper"));
+            sim.FastForward(d.Balance.progression.decisions.expiry + 2f);
+            Assert.True(sim.Decisions.Pending == null || sim.Decisions.Pending.Definition.id != "newspaper", "Unanswered decisions lapse");
+        }
+
+        private static void LandmarksWork()
+        {
+            var sim = Network(6060, 4);
+            GameData d = sim.Data;
+            Station s = sim.Network.Stations[0];
+            sim.GrantMoney(1e8);
+            Assert.Equal(1, sim.LandmarkSlots(s), "A new city has one landmark slot");
+            float demand = sim.Passengers.SpawnRate(s);
+            Assert.True(sim.TryPurchaseUpgrade("lm_stadium", s.Id), "Build a stadium");
+            Assert.True(sim.Passengers.SpawnRate(s) > demand * 1.2f, "The stadium brings travellers");
+            Assert.True(!sim.TryPurchaseUpgrade("lm_market_hall", s.Id), "No second landmark without a free slot");
+            Assert.True(!sim.TryPurchaseUpgrade("lm_stadium", s.Id), "A landmark is built only once");
+            s.PassengersDelivered += (long)sim.CityLevels.Threshold(4) + 1;
+            Assert.Equal(2, sim.LandmarkSlots(s), "Level 4 opens a second slot");
+            float rate = sim.Research.BaseRate(sim.Network.Stations.Count);
+            Assert.True(sim.TryPurchaseUpgrade("lm_university", s.Id), "Build a university in the new slot");
+            sim.FastForward(1f);
+            Assert.True(sim.Research.LastRate > rate + 0.4f, $"The university adds research ({sim.Research.LastRate:0.00} vs {rate:0.00})");
+            Assert.Equal(2d, sim.Metric(Metrics.Landmarks), "Landmarks are counted");
+            Assert.True(!sim.TryPurchaseUpgrade("lm_museum", sim.Network.Stations[1].Id), "Museums need Tourism Board research");
+            int landmarks = d.Upgrades.Count(u => u.IsLandmark);
+            Assert.True(landmarks >= 8, $"Several landmarks to choose from ({landmarks})");
+        }
+
+        private static void StatisticsWork()
+        {
+            var sim = Network(7070, 5);
+            double earnedBefore = sim.TotalEarned, sourcesBefore = sim.FaresEarned + sim.FreightEarned + sim.CommerceEarned + sim.RewardsEarned;
+            sim.FastForward(GameSimulation.HistoryInterval * 30 + 1f);
+            Assert.Equal(30, sim.IncomeHistory.Count, "Income is sampled every interval");
+            Assert.True(sim.IncomeHistory[sim.IncomeHistory.Count - 1] > 0f, "Recent income is recorded");
+            Assert.True(sim.PassengerHistory.Sum() > 0f, "Passenger flow is recorded");
+            Assert.True(sim.FaresEarned > 0, "Fares are tracked as a source");
+            double sources = sim.FaresEarned + sim.FreightEarned + sim.CommerceEarned + sim.RewardsEarned - sourcesBefore;
+            Assert.True(Math.Abs(sources - (sim.TotalEarned - earnedBefore)) < 1.0, "Income sources add up to the earnings");
+            SaveData save = sim.CreateSave(Now);
+            var loaded = GameSimulation.Load(sim.Data, SaveSerializer.Deserialize(SaveSerializer.Serialize(save)), Now, out _);
+            Assert.Equal(sim.IncomeHistory.Count, loaded.IncomeHistory.Count, "History is saved");
+            Assert.Equal(sim.FaresEarned, loaded.FaresEarned, "Source totals are saved");
+            sim.FastForward(GameSimulation.HistoryInterval * (GameSimulation.HistoryLength + 5));
+            Assert.Equal(GameSimulation.HistoryLength, sim.IncomeHistory.Count, "History is capped");
         }
     }
 }

@@ -104,6 +104,19 @@ namespace TransitEmpire.Game
                 }
                 return;
             }
+            if (!sim.LandmarkSlotFree(_def, station))
+            {
+                if (!_shownLocked)
+                {
+                    _shownLocked = true;
+                    _shownLevel = -1;
+                    _effect.text = "No free landmark slot";
+                    _effect.color = UiTheme.TextMuted;
+                    _level.text = "SLOTS FULL";
+                    _buy.gameObject.SetActive(false);
+                }
+                return;
+            }
             if (_shownLocked)
             {
                 _shownLocked = false;
@@ -116,10 +129,10 @@ namespace TransitEmpire.Game
             if (level != _shownLevel)
             {
                 _shownLevel = level;
-                _level.text = maxed ? "MAX" : $"LV {level} / {_def.maxLevel}";
+                _level.text = _def.IsLandmark ? (maxed ? "BUILT" : "LANDMARK") : (maxed ? "MAX" : $"LV {level} / {_def.maxLevel}");
                 int lit = _def.maxLevel <= _pips.Length ? level : Mathf.RoundToInt((float)level / _def.maxLevel * _pips.Length);
                 for (int i = 0; i < _pips.Length; i++) _pips[i].color = i < lit ? UiTheme.Accent : new Color(1f, 1f, 1f, 0.12f);
-                _effect.text = maxed ? "Fully upgraded" : NextEffect();
+                _effect.text = maxed ? (_def.IsLandmark ? NextEffect() : "Fully upgraded") : NextEffect();
             }
             _buy.gameObject.SetActive(!maxed);
             if (!maxed)
@@ -165,6 +178,8 @@ namespace TransitEmpire.Game
                 case Stats.HotelIncome: return "hotel level";
                 case Stats.LineCost: return "line cost";
                 case Stats.ContractReward: return "contract rewards";
+                case Stats.FreightSupply: return "freight sent";
+                case Stats.ResearchFlat: return "research / s";
                 default: return stat.StartsWith(Stats.TypePrefix) ? stat.Substring(Stats.TypePrefix.Length) + " travellers" : stat;
             }
         }

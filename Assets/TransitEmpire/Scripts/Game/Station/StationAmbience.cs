@@ -40,6 +40,30 @@ namespace TransitEmpire.Game
             public float Age, Life, Size;
         }
 
+        private sealed class Window
+        {
+            public RawImage Image;
+            public float Threshold, Warmth;
+            public bool Sleeper;
+            public float Alpha;
+        }
+
+        private readonly List<Window> _windows = new List<Window>();
+        private RawImage _twilight;
+        private static readonly Color WindowWarm = Conversions.Hex("#F3C67E");
+        private static readonly Color WindowCool = Conversions.Hex("#C9D8E6");
+        private static readonly Color DuskColor = Conversions.Hex("#D9875C");
+        private static readonly Color DawnColor = Conversions.Hex("#E7A57A");
+
+        /// <summary>0..1 strength of sunrise/sunset colour for an hour of the day.</summary>
+        public static float Twilight(float hour, out bool dawn)
+        {
+            float d = Mathf.Exp(-Mathf.Pow((hour - 6.4f) / 1.1f, 2f));
+            float e = Mathf.Exp(-Mathf.Pow((hour - 18.6f) / 1.2f, 2f));
+            dawn = d > e;
+            return Mathf.Max(d, e);
+        }
+
         private sealed class Drop
         {
             public RawImage Image;
@@ -78,7 +102,7 @@ namespace TransitEmpire.Game
             RectTransform rt = UiFactory.Rect(name, parent);
             rt.anchorMin = rt.anchorMax = Vector2.zero;
             var img = rt.gameObject.AddComponent<RawImage>();
-            img.texture = sprite.texture;
+            img.texture = sprite != null ? sprite.texture : null;
             img.raycastTarget = false;
             if (additive && MaterialLibrary.UiGlow != null) img.material = MaterialLibrary.UiGlow;
             img.color = color;
@@ -91,7 +115,7 @@ namespace TransitEmpire.Game
         /// <param name="shed">The shed layer (lamp halos ride with its parallax).</param>
         /// <param name="stage">The stage holding trains (steam lives here, in front of them).</param>
         /// <param name="screen">The scene root (weather is screen-attached).</param>
-        public void Build(DioramaLayers diorama, RectTransform sky, RectTransform far, RectTransform shed,
+        public void Build(DioramaLayers diorama, RectTransform sky, RectTransform far, RectTransform city, RectTransform shed,
             RectTransform stage, RectTransform screen, float width, float height, float scale, int seed, bool lowPower)
         {
             Clear();
@@ -120,6 +144,34 @@ namespace TransitEmpire.Game
                 rt.anchoredPosition = new Vector2(R() * width, height * (0.55f + R() * 0.42f));
                 rt.sizeDelta = Vector2.one * (8f + R() * 16f) * scale;
                 _stars.Add(star);
+            }
+
+            // Sunrise and sunset: a warm glow rising from the horizon of the sky plane.
+            _twilight = Image("Twilight", sky, _sprites.GradientUp, false, DuskColor.WithAlpha(0f));
+            _twilight.rectTransform.anchorMin = Vector2.zero;
+            _twilight.rectTransform.anchorMax = Vector2.one;
+            _twilight.rectTransform.offsetMin = _twilight.rectTransform.offsetMax = Vector2.zero;
+            _twilight.uvRect = new Rect(0f, 1f, 1f, -1f); // bright at the bottom
+            _twilight.transform.SetSiblingIndex(0);
+
+            // Windows that light up one by one as evening falls.
+            float ww = 5f * width / 2048f * 1.15f, wh = 7f * height / 768f * 1.15f;
+            foreach (Vec2 w in diorama.Windows)
+            {
+                var win = new Window
+                {
+                    Image = Image("Window", city, null, true, WindowWarm.WithAlpha(0f)),
+                    Threshold = 0.12f + R() * 0.6f,
+                    Warmth = R(),
+                    Sleeper = R() < 0.4f,
+                };
+                win.Image.texture = null;
+                RectTransform rt = win.Image.rectTransform;
+                rt.pivot = new Vector2(0.5f, 0.5f);
+                rt.anchoredPosition = new Vector2(w.x * width, w.y * height);
+                rt.sizeDelta = new Vector2(ww, wh);
+                win.Image.enabled = false;
+                _windows.Add(win);
             }
 
             // Sun shafts slanting down through the haze.
@@ -196,12 +248,37 @@ namespace TransitEmpire.Game
             _lamps.Clear();
             _stars.Clear();
             _rays.Clear();
+            _windows.Clear();
+            _twilight = null;
             _puffs.Clear();
             _puffPool.Clear();
+            _sparks.Clear();
             _rain.Clear();
             _snow.Clear();
             _moonHalo = null;
             _gloom = null;
+        }
+
+        private readonly List<(RawImage image, float age)> _sparks = new List<(RawImage, float)>();
+        private static readonly Color SparkColor = Conversions.Hex("#BFDCFF");
+
+        /// <summary>A brief blue-white flash where the pantograph meets the wire.</summary>
+        public void EmitSpark(Vector2 stagePos)
+        {
+            if (_puffLayer == null) return;
+            RawImage img = null;
+            for (int i = 0; i < _sparks.Count; i++)
+                if (_sparks[i].age >= 0.35f) { img = _sparks[i].image; _sparks.RemoveAt(i); break; }
+            if (img == null)
+            {
+                if (_sparks.Count >= 8) return;
+                img = Image("Spark", _puffLayer, _sprites.Twinkle, true, SparkColor);
+                img.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            }
+            img.gameObject.SetActive(true);
+            img.rectTransform.anchoredPosition = stagePos;
+            img.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Next() * 90f);
+            _sparks.Add((img, 0f));
         }
 
         /// <summary>Releases a soft steam puff at a stage position (y up, in stage units).</summary>
@@ -244,12 +321,28 @@ namespace TransitEmpire.Game
             _weather.Fog = Mathf.Lerp(_weather.Fog, _targetWeather.Fog, k);
             float clear = 1f - _weather.Cloud * 0.85f;
 
+            float tw = Twilight(sim.Clock.Hour, out bool dawn);
+            if (_twilight != null) _twilight.color = (dawn ? DawnColor : DuskColor).WithAlpha(tw * 0.42f * (1f - _weather.Cloud * 0.6f));
+
+            // Windows: each has its own moment to switch on; some go dark again deep in the night.
+            float hour = sim.Clock.Hour;
+            bool sleeping = hour > 0.5f && hour < 5f;
+            foreach (Window w in _windows)
+            {
+                float target = Mathf.Clamp01((night - w.Threshold) / 0.06f);
+                if (sleeping && w.Sleeper) target = 0f;
+                w.Alpha = Mathf.MoveTowards(w.Alpha, target, dt * 1.5f);
+                bool on = w.Alpha > 0.01f;
+                if (w.Image.enabled != on) w.Image.enabled = on;
+                if (on) w.Image.color = Color.Lerp(WindowWarm, WindowCool, w.Warmth < 0.15f ? 1f : 0f).WithAlpha(w.Alpha * 0.85f);
+            }
+
             if (_moonHalo != null)
                 _moonHalo.color = MoonColor.WithAlpha((0.08f + night * 0.3f) * clear * (0.9f + 0.1f * Mathf.Sin(t * 0.4f)));
             foreach (Star s in _stars)
             {
-                float tw = 0.55f + 0.45f * Mathf.Sin(t * s.Rate + s.Phase);
-                s.Image.color = Color.white.WithAlpha(Mathf.Clamp01(night * 1.4f - 0.3f) * s.Base * tw * clear);
+                float twinkle = 0.55f + 0.45f * Mathf.Sin(t * s.Rate + s.Phase);
+                s.Image.color = Color.white.WithAlpha(Mathf.Clamp01(night * 1.4f - 0.3f) * s.Base * twinkle * clear);
             }
             float sun = Mathf.Clamp01((daylight - 0.45f) / 0.4f) * clear;
             foreach (Ray r in _rays)
@@ -287,6 +380,21 @@ namespace TransitEmpire.Game
                 rt.localRotation *= Quaternion.Euler(0f, 0f, dt * 12f);
                 float a = Mathf.Sin(u * Mathf.PI) * (u < 0.15f ? u / 0.15f : 1f);
                 p.Image.color = Color.Lerp(SteamColor, LampColor, night * 0.15f).WithAlpha(a * 0.32f);
+            }
+
+            for (int i = 0; i < _sparks.Count; i++)
+            {
+                (RawImage img, float age) = _sparks[i];
+                age += dt;
+                _sparks[i] = (img, age);
+                if (img == null) continue;
+                bool on = age < 0.35f;
+                if (img.gameObject.activeSelf != on) img.gameObject.SetActive(on);
+                if (!on) continue;
+                // Flicker twice, then gone.
+                float a = age < 0.08f ? 1f : (age < 0.14f ? 0.2f : Mathf.Max(0f, 1f - (age - 0.14f) / 0.2f));
+                img.color = SparkColor.WithAlpha(a);
+                img.rectTransform.sizeDelta = Vector2.one * (40f + 50f * a) * _scale;
             }
 
             UpdateWeather(dt, night);

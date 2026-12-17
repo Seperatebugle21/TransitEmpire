@@ -29,6 +29,11 @@ namespace TransitEmpire.Game
         private static readonly Color DotColor = Conversions.Hex("#E8D3A6");
         private static readonly Color VipTint = Conversions.Hex("#E3B66C");
         private static readonly Color LampColor = Conversions.Hex("#F2D59B");
+        // Locomotive tint per fleet generation: dark iron, maroon diesel, blue electric, silver, pale maglev.
+        private static readonly Color[] ModelTints =
+        {
+            Color.white, Conversions.Hex("#E7C6B8"), Conversions.Hex("#BFD6E6"), Conversions.Hex("#E4ECF2"), Conversions.Hex("#D6F0FF"),
+        };
 
         public TrainLayer(Transform parent, SpriteFactory sprites)
         {
@@ -73,6 +78,7 @@ namespace TransitEmpire.Game
             float locoScale = locoLen / 0.96f, carScale = carLen / 0.80f; // sprites are 96/80 px at ppu 100
             float dotScale = upp * 11f * s / 0.48f;
             float lights = Mathf.Clamp01((night - 0.15f) / 0.5f);
+            Color tint = ModelTints[Mathf.Clamp(sim.Research.TrainModelLevel, 0, ModelTints.Length - 1)];
 
             for (int i = 0; i < trains.Count; i++)
             {
@@ -134,7 +140,7 @@ namespace TransitEmpire.Game
                     // A touch of sway when running fast, like a train taking the curves.
                     float sway = moving ? Mathf.Sin(time * 5f + v.Sway) * Mathf.Min(1.5f, t.Speed * 0.04f) : 0f;
                     Place(v.Loco.transform, pos, facing, locoScale, sway);
-                    v.Loco.color = vip ? VipTint : Color.white;
+                    v.Loco.color = vip ? VipTint : tint;
                     float back = locoLen * 0.5f + carLen * 0.55f;
                     for (int c = 0; c < Carriages; c++)
                     {

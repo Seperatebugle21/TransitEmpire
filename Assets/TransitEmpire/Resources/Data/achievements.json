@@ -268,5 +268,41 @@
     "metric": "legacy",
     "target": 1,
     "reward": 0
+  },
+  {
+    "id": "first_decision",
+    "name": "Decisive",
+    "description": "Answer your first decision.",
+    "icon": "info",
+    "metric": "decisions",
+    "target": 1,
+    "reward": 1000
+  },
+  {
+    "id": "twenty_decisions",
+    "name": "Steady Hand",
+    "description": "Answer 20 decisions.",
+    "icon": "info",
+    "metric": "decisions",
+    "target": 20,
+    "reward": 50000
+  },
+  {
+    "id": "first_landmark",
+    "name": "Landmark",
+    "description": "Build your first landmark.",
+    "icon": "station",
+    "metric": "landmarks",
+    "target": 1,
+    "reward": 5000
+  },
+  {
+    "id": "ten_landmarks",
+    "name": "City Builder",
+    "description": "Build 10 landmarks.",
+    "icon": "crown",
+    "metric": "landmarks",
+    "target": 10,
+    "reward": 150000
   }
 ]

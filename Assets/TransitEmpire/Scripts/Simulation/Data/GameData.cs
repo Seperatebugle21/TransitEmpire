@@ -18,6 +18,7 @@ namespace TransitEmpire.Simulation
         public IReadOnlyList<string> CityNames => _cityNames;
         public IReadOnlyList<ResearchDefinition> Research => _research;
         public IReadOnlyList<AchievementDefinition> Achievements => _achievements;
+        public IReadOnlyList<DecisionDefinition> Decisions => _decisions;
         public IReadOnlyList<PassengerTypeDefinition> PassengerTypes => Balance.passengers.types;
 
         private List<ThemeDefinition> _themes;
@@ -26,6 +27,7 @@ namespace TransitEmpire.Simulation
         private List<string> _cityNames;
         private List<ResearchDefinition> _research;
         private List<AchievementDefinition> _achievements;
+        private List<DecisionDefinition> _decisions;
         private readonly Dictionary<string, int> _researchIndex = new Dictionary<string, int>();
         private readonly Dictionary<string, int> _themeIndex = new Dictionary<string, int>();
         private readonly Dictionary<string, int> _upgradeIndex = new Dictionary<string, int>();
@@ -35,7 +37,7 @@ namespace TransitEmpire.Simulation
         public int VipTypeIndex { get; private set; } = -1;
 
         public static GameData FromText(string balanceJson, string themesJson, string eventsJson, string upgradesJson, string cityNamesText,
-            string researchJson = null, string achievementsJson = null)
+            string researchJson = null, string achievementsJson = null, string decisionsJson = null)
         {
             var settings = new JsonSerializerSettings
             {
@@ -53,6 +55,8 @@ namespace TransitEmpire.Simulation
                     : JsonConvert.DeserializeObject<List<ResearchDefinition>>(researchJson, settings) ?? new List<ResearchDefinition>(),
                 _achievements = string.IsNullOrEmpty(achievementsJson) ? new List<AchievementDefinition>()
                     : JsonConvert.DeserializeObject<List<AchievementDefinition>>(achievementsJson, settings) ?? new List<AchievementDefinition>(),
+                _decisions = string.IsNullOrEmpty(decisionsJson) ? new List<DecisionDefinition>()
+                    : JsonConvert.DeserializeObject<List<DecisionDefinition>>(decisionsJson, settings) ?? new List<DecisionDefinition>(),
             };
             data.BuildIndices();
             return data;
@@ -99,6 +103,12 @@ namespace TransitEmpire.Simulation
         public int EventIndex(string id) => id != null && _eventIndex.TryGetValue(id, out int i) ? i : -1;
         public int ResearchIndex(string id) => id != null && _researchIndex.TryGetValue(id, out int i) ? i : -1;
         public ResearchDefinition ResearchNode(string id) { int i = ResearchIndex(id); return i >= 0 ? _research[i] : null; }
+        public int DecisionIndex(string id)
+        {
+            if (id == null) return -1;
+            for (int i = 0; i < _decisions.Count; i++) if (_decisions[i].id == id) return i;
+            return -1;
+        }
         public int PassengerTypeIndex(string id) => id != null && _typeIndex.TryGetValue(id, out int i) ? i : -1;
 
         public ThemeDefinition Theme(string id) { int i = ThemeIndex(id); return i >= 0 ? _themes[i] : null; }

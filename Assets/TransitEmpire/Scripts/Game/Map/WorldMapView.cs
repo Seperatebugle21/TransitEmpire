@@ -150,10 +150,10 @@ namespace TransitEmpire.Game
                 _lastUpp = upp;
             }
             float night = 1f - _sim.Clock.Daylight;
-            _stations.UpdateView(_cam, _sim.Network.Stations, night);
+            _stations.UpdateView(_cam, _sim.Network.Stations, night, _sim.CityLevels);
             _stations.Spin(Time.unscaledDeltaTime);
             _trains.UpdateView(_cam, _sim, night);
-            _atmosphere.UpdateView(_cam, night, Time.deltaTime);
+            _atmosphere.UpdateView(_cam, night, Time.deltaTime, _sim.Clock.Hour);
             _water.UpdateView(_cam, night);
             _weather.UpdateView(_cam, _sim, night, Time.deltaTime);
             _viewDirty = false;

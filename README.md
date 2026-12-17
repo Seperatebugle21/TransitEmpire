@@ -20,7 +20,7 @@ on their own, passengers pay when they arrive, and the map slowly comes out of t
 
 | Area | State |
 | --- | --- |
-| Simulation (world generation, cities, passengers, trains, economy, events, upgrades, research, contracts, achievements, freight, lines, legacy, saves) | Implemented, engine-free, covered by 29 headless tests |
+| Simulation (world generation, cities, passengers, trains, economy, events, upgrades, research, contracts, achievements, decisions, landmarks, freight, lines, legacy, statistics, saves) | Implemented, engine-free, covered by 32 headless tests |
 | Procedural art and audio (terrain, fog, sprites, dioramas, icons, SFX, generative music) | Implemented, rendered and inspected headlessly (see `Docs/Previews`) |
 | Unity layer (map, station view, UI, input, audio playback, boot) | Implemented; compiles in Unity 6000.0.40f1 and builds for iOS in CI without errors or warnings. It has **not yet been played in the Editor or on a device**. Expect some layout and tuning work after the first run. |
 | Editor setup and build menu | Runs in CI (batch mode) before every iOS build. Not yet tried interactively. |
@@ -44,6 +44,11 @@ on their own, passengers pay when they arrive, and the map slowly comes out of t
 - **Station shops and hotels**: passive income from travellers and tourists.
 - **Build your own lines**: connect any two cities on the same continent (up to 900 km) from the station panel.
 - **Legacy (prestige)**: after €2M total earnings, found a new railway in a fresh world. Legacy points permanently raise fares, research speed and starting money.
+- **Decisions**: every few minutes a choice pops up, with 14 situations such as a lantern festival, a strike, an investor, a storm warning or a royal visit. Each option has a cost, a reward, timed effects and sometimes a risk (`Resources/Data/decisions.json`).
+- **Landmarks**: 8 one-off city buildings (Market Hall, Museum, Works & Foundry, University, Grand Terminal, Stadium, Opera House, Harbour Office). Each city has one slot, with more at city levels 4 and 8.
+- **Ledger**: tap the treasury for income and passenger charts over the last 30 minutes, the income sources and the busiest stations.
+- **Visible fleet generations**: researched train models change the trains in the station view and on the map. The first engines steam, diesels have exhaust stacks, electric trains carry a pantograph that sparks at the wire, the Silver Arrow is streamlined and the maglev floats on a soft glow.
+- **Evening light**: windows switch on one by one at dusk (and some go dark late at night), towns glow around their stations on the night map, and sunrise and sunset warm the sky and the map.
 - **Guided tutorial**: a 10-step coach (explore, map, station, upgrades) that waits for you to do each step. It can be skipped and replayed from Settings → Help.
 - **Light and weather**: gas lamps flicker and pour light onto the platforms, locomotives switch on headlamps at dusk, the sea glints under the moon, sun shafts slant through the haze by day and stars twinkle at night. Deterministic weather fronts drift across the world (rain, snow, dawn fog, the odd lightning flash in a night storm). Trains rock on the rail joints, steam billows when they pull out, travellers wander along the platforms, ferries bob with a wake, cloud shadows sweep the land, and small flocks of birds cross the map.
 - **Audio is synthesised on the device**: 12 sound effects plus endless generative music and ambience.

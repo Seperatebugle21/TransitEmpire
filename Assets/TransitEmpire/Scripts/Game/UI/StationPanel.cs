@@ -113,7 +113,19 @@ namespace TransitEmpire.Game
 
             Section("Station upgrades");
             foreach (UpgradeDefinition def in sim.Data.Upgrades)
-                if (def.ParsedScope == UpgradeScope.Station) UpgradeRow.Create(Content, def, _stationId);
+                if (def.ParsedScope == UpgradeScope.Station && !def.IsLandmark) UpgradeRow.Create(Content, def, _stationId);
+
+            LandmarkConfig lmc = sim.Data.Balance.progression.landmarks;
+            Section($"Landmarks · {sim.LandmarksBuilt(s)} of {sim.LandmarkSlots(s)} slots");
+            TextMeshProUGUI lmHint = UiFactory.Text("Hint", Content,
+                $"One-off buildings that shape the city. More slots open at city level {string.Join(" and ", lmc.extraSlotLevels)}.", 20f, FontWeight.Regular, UiTheme.TextMuted);
+            lmHint.textWrappingMode = TextWrappingModes.Normal;
+            Height(lmHint, 56f);
+            // Built landmarks first, then the rest.
+            foreach (UpgradeDefinition def in sim.Data.Upgrades)
+                if (def.IsLandmark && sim.Upgrades.GetLevel(def, s) > 0) UpgradeRow.Create(Content, def, _stationId);
+            foreach (UpgradeDefinition def in sim.Data.Upgrades)
+                if (def.IsLandmark && sim.Upgrades.GetLevel(def, s) == 0) UpgradeRow.Create(Content, def, _stationId);
 
             Tick();
         }

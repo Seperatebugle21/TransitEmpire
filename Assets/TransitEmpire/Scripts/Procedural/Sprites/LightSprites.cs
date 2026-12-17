@@ -146,6 +146,34 @@ namespace TransitEmpire.Procedural
             return img;
         }
 
+        /// <summary>
+        /// A town seen from above at night: a cluster of warm points thickest at the centre,
+        /// with a few strung out along roads, over a faint glow (white; tint at runtime).
+        /// </summary>
+        public static Image CityLights(int size, int seed)
+        {
+            var img = new Image(size, size);
+            var p = new Painter(img);
+            var rng = new Rng(seed);
+            float c = size * 0.5f;
+            p.Glow(c, c, size * 0.42f, Rgba.White, 0.35f);
+            for (int i = 0; i < 70; i++)
+            {
+                float r = (float)Math.Pow(rng.Range(0f, 1f), 1.8f) * size * 0.4f, a = rng.Range(0f, 6.283f);
+                p.Circle(c + (float)Math.Cos(a) * r, c + (float)Math.Sin(a) * r, rng.Range(0.7f, 1.6f), Rgba.White.WithAlpha(rng.Range(0.5f, 1f)));
+            }
+            for (int road = 0; road < 3; road++)
+            {
+                float a = rng.Range(0f, 6.283f);
+                for (int k = 0; k < 9; k++)
+                {
+                    float r = size * (0.12f + k * 0.04f);
+                    p.Circle(c + (float)Math.Cos(a) * r, c + (float)Math.Sin(a) * r, 0.9f, Rgba.White.WithAlpha(0.7f));
+                }
+            }
+            return img;
+        }
+
         /// <summary>Alpha mask of open water (fades out near coasts) for the water-glint shader.</summary>
         public static Image SeaMask(WorldMap map, int width)
         {

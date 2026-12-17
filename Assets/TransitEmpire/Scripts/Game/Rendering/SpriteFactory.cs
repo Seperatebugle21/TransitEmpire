@@ -120,6 +120,7 @@ namespace TransitEmpire.Game
         public Sprite RainStreak => Get("fx_rain", () => LightSprites.RainStreak(4, 48), 100f);
         public Sprite Flake => Get("fx_flake", () => LightSprites.Flake(16), 100f);
         public Sprite Puff(int variant) => Get("fx_puff_" + variant, () => LightSprites.Puff(64, 31 + variant), 100f);
+        public Sprite CityLights(int variant) => Get("fx_citylights_" + variant, () => LightSprites.CityLights(128, 71 + variant), 100f);
         public Sprite Twinkle => Get("fx_twinkle", () => LightSprites.Twinkle(32), 100f);
 
         public Sprite StationMarker(string glyph, string color) =>

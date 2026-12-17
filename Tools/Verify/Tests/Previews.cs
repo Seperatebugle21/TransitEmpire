@@ -124,6 +124,18 @@ namespace TransitEmpire.Verify
                 Console.WriteLine($"diorama {themes[i]}: {sw.ElapsedMilliseconds} ms");
             }
             PngWriter.Save(sheet, Path.Combine(OutDir, "dioramas.png"));
+
+            // Every fleet generation, on a dusk backdrop.
+            var fleet = new Image(1180, 5 * 110);
+            fleet.Fill(Rgba.Hex("#1A2733"));
+            for (int m = 0; m < 5; m++)
+            {
+                int y = (4 - m) * 110 + 8;
+                fleet.Draw(DioramaRenderer.CarriageSide(m), 20, y);
+                fleet.Draw(DioramaRenderer.CarriageSide(m), 300, y);
+                fleet.Draw(DioramaRenderer.LocomotiveSide(m), 580, y);
+            }
+            PngWriter.Save(fleet, Path.Combine(OutDir, "fleet_models.png"));
         }
 
         private static void IconSheet(GameData d)

@@ -19,7 +19,8 @@ namespace TransitEmpire.Verify
                 File.ReadAllText(Path.Combine(dir, "upgrades.json")),
                 File.ReadAllText(Path.Combine(dir, "city_names.txt")),
                 File.ReadAllText(Path.Combine(dir, "research.json")),
-                File.ReadAllText(Path.Combine(dir, "achievements.json")));
+                File.ReadAllText(Path.Combine(dir, "achievements.json")),
+                File.ReadAllText(Path.Combine(dir, "decisions.json")));
             return _cached;
         }
     }

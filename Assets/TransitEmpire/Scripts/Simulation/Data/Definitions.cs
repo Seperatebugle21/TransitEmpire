@@ -218,6 +218,9 @@ namespace TransitEmpire.Simulation
         public float costGrowth = 1.6f;
         /// <summary>Research node that must be completed before this upgrade can be bought (optional).</summary>
         public string requires;
+        /// <summary>"landmark" for one-off city buildings that take a landmark slot.</summary>
+        public string category;
+        public bool IsLandmark => category == "landmark";
         public List<UpgradeEffectDefinition> effects = new List<UpgradeEffectDefinition>();
 
         [NonSerialized] public UpgradeScope ParsedScope;
@@ -254,6 +257,9 @@ namespace TransitEmpire.Simulation
         public const string HotelIncome = "hotelIncome";
         public const string LineCost = "lineCost";
         public const string ContractReward = "contractReward";
+        public const string FreightSupply = "freightSupply";
+        /// <summary>Flat research points per second contributed by a city (universities).</summary>
+        public const string ResearchFlat = "researchFlat";
         /// <summary>Prefix for passenger-type weight stats, e.g. "type:tourist".</summary>
         public const string TypePrefix = "type:";
     }
@@ -270,6 +276,63 @@ namespace TransitEmpire.Simulation
         public CommerceConfig commerce = new CommerceConfig();
         public LineConfig lines = new LineConfig();
         public LegacyConfig legacy = new LegacyConfig();
+        public DecisionConfig decisions = new DecisionConfig();
+        public LandmarkConfig landmarks = new LandmarkConfig();
+    }
+
+    [Serializable]
+    public class DecisionConfig
+    {
+        public float firstDelay = 150f;
+        public float intervalMin = 200f;
+        public float intervalMax = 340f;
+        /// <summary>An unanswered decision lapses after this many seconds.</summary>
+        public float expiry = 150f;
+        public int minStations = 2;
+    }
+
+    [Serializable]
+    public class LandmarkConfig
+    {
+        /// <summary>Landmark slots a city has at level 1; more open at the levels listed.</summary>
+        public int baseSlots = 1;
+        public List<int> extraSlotLevels = new List<int> { 4, 8 };
+    }
+
+    [Serializable]
+    public class DecisionDefinition
+    {
+        public string id;
+        public string title;
+        /// <summary>Body text; "{city}" is replaced by the target city's name.</summary>
+        public string body;
+        public string icon = "info";
+        public float weight = 10f;
+        public float cooldown = 900f;
+        public int minStations = 2;
+        /// <summary>"all" or "station" (a random city is chosen and named).</summary>
+        public string target = "all";
+        public List<DecisionOption> options = new List<DecisionOption>();
+    }
+
+    [Serializable]
+    public class DecisionOption
+    {
+        public string label;
+        public string description;
+        /// <summary>Cost as a fraction of the next city's exploration cost.</summary>
+        public float cost;
+        /// <summary>Money received, as a fraction of the next city's cost.</summary>
+        public float reward;
+        public float research;
+        /// <summary>Permanent population change for the target city (e.g. 0.1 = +10%).</summary>
+        public float population;
+        public float duration = 180f;
+        public List<EffectDefinition> effects = new List<EffectDefinition>();
+        /// <summary>Probability that the option works out (1 = always).</summary>
+        public float chance = 1f;
+        public string failText;
+        public List<EffectDefinition> failEffects = new List<EffectDefinition>();
     }
 
     [Serializable]
@@ -395,5 +458,7 @@ namespace TransitEmpire.Simulation
         public const string Freight = "freight";
         public const string Upgrades = "upgrades";
         public const string Legacy = "legacy";
+        public const string Decisions = "decisions";
+        public const string Landmarks = "landmarks";
     }
 }

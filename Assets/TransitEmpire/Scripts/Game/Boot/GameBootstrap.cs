@@ -194,7 +194,7 @@ namespace TransitEmpire.Game
                 return asset.text;
             }
             return GameData.FromText(Text("balance"), Text("themes"), Text("events"), Text("upgrades"), Text("city_names"),
-                Text("research"), Text("achievements"));
+                Text("research"), Text("achievements"), Text("decisions"));
         }
 
         /// <summary>Prestige: bank the legacy points, then start a new world that inherits them.</summary>

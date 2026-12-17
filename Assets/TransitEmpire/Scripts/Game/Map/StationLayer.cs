@@ -15,7 +15,7 @@ namespace TransitEmpire.Game
         private sealed class Marker
         {
             public Transform Root;
-            public SpriteRenderer Icon, Glow;
+            public SpriteRenderer Icon, Glow, Town;
             public TextMeshPro Label;
             public float Pop = 1f;
             public bool LabelVisible = true;
@@ -64,6 +64,9 @@ namespace TransitEmpire.Game
             m.Glow.sharedMaterial = MaterialLibrary.Glow;
             m.Glow.transform.localScale = Vector3.one * 2.6f;
             m.Flicker = s.Id * 2.37f;
+            m.Town = MapUtil.CreateSprite("Town Lights", m.Root, _sprites.CityLights(s.Id % 4), MapSorting.StationGlow - 1, LampColor.WithAlpha(0f));
+            m.Town.sharedMaterial = MaterialLibrary.Glow;
+            m.Town.transform.localRotation = Quaternion.Euler(0f, 0f, s.Id * 47f % 360f);
             m.Icon = MapUtil.CreateSprite("Icon", m.Root, _sprites.StationMarker(theme.icon ?? theme.id, theme.color), MapSorting.Stations, Color.white);
             m.Label = MapUtil.CreateLabel("Label", m.Root, UiTheme.SemiBold, MapSorting.Labels, 5.4f, UiTheme.Text);
             m.Label.text = s.Name.ToUpperInvariant();
@@ -75,7 +78,7 @@ namespace TransitEmpire.Game
         }
 
         /// <summary>Applies zoom-dependent scale, night glow and label decluttering.</summary>
-        public void UpdateView(CameraController cam, IReadOnlyList<Station> stations, float night)
+        public void UpdateView(CameraController cam, IReadOnlyList<Station> stations, float night, CityLevels levels = null)
         {
             float upp = cam.Size * 2f / Mathf.Max(1, Screen.height);
             // Marker sprite is 1.6 units wide at scale 1.
@@ -95,6 +98,16 @@ namespace TransitEmpire.Game
                 float flicker = 0.88f + 0.07f * Mathf.Sin(t * 1.7f) + 0.04f * Mathf.Sin(t * 4.3f + 1f) + 0.03f * Mathf.Sin(t * 11f);
                 m.Glow.color = LampColor.WithAlpha((0.1f + night * 0.55f) * flicker);
                 m.Glow.transform.localScale = Vector3.one * (2.2f + night * 1.4f);
+                // The town around the station lights up after dusk; bigger cities spread wider.
+                float townA = Mathf.Clamp01((night - 0.25f) / 0.4f);
+                bool townOn = townA > 0.01f;
+                if (m.Town.enabled != townOn) m.Town.enabled = townOn;
+                if (townOn)
+                {
+                    int level = levels != null && i < stations.Count ? levels.Level(stations[i]) : 1;
+                    m.Town.transform.localScale = Vector3.one * (2.4f + level * 0.25f);
+                    m.Town.color = LampColor.WithAlpha(townA * (0.55f + 0.08f * Mathf.Sin(t * 0.9f)));
+                }
             }
             _declutterTimer -= Time.unscaledDeltaTime;
             if (_declutterTimer <= 0f)

@@ -123,7 +123,9 @@ namespace TransitEmpire.Game
             _vignette = MapUtil.CreateSprite("Vignette", _root, sprites.Vignette, MapSorting.Vignette, new Color(1f, 1f, 1f, 0.85f));
         }
 
-        public void UpdateView(CameraController cam, float night, float dt)
+        private static readonly Color DuskTint = Conversions.Hex("#40200F");
+
+        public void UpdateView(CameraController cam, float night, float dt, float hour = 12f)
         {
             Vector2 camPos = cam.Position;
             float h = cam.Size * 2f, w = h * cam.Cam.aspect;
@@ -132,7 +134,9 @@ namespace TransitEmpire.Game
             // Screen-attached overlays.
             _night.transform.position = new Vector3(camPos.x, camPos.y, 0f);
             _night.transform.localScale = new Vector3(w * 1.1f, h * 1.1f, 1f); // fx_white is 1 unit at ppu 4
-            _night.color = NightColor.WithAlpha(night * 0.38f);
+            // Night is cold blue; sunrise and sunset warm the whole map for a while.
+            float tw = StationAmbience.Twilight(hour, out _);
+            _night.color = Color.Lerp(NightColor.WithAlpha(night * 0.38f), DuskTint.WithAlpha(0.22f), tw * 0.8f);
             _vignette.transform.position = _night.transform.position;
             _vignette.transform.localScale = new Vector3(w / 2.56f, h / 2.56f, 1f);
 

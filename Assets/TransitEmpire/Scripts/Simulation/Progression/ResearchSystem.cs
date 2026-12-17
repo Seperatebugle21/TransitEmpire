@@ -66,6 +66,39 @@ namespace TransitEmpire.Simulation
             }
         }
 
+        /// <summary>
+        /// Fleet generation for visuals: 0 before any train-model research, then 1, 2, ... in the
+        /// order of the train-model nodes' tiers.
+        /// </summary>
+        public int TrainModelLevel
+        {
+            get
+            {
+                if (_modelLevel < 0) _modelLevel = ComputeModelLevel();
+                return _modelLevel;
+            }
+        }
+
+        private int _modelLevel = -1;
+
+        private int ComputeModelLevel()
+        {
+            {
+                var tiers = new List<int>();
+                int best = -1;
+                for (int i = 0; i < _done.Length; i++)
+                {
+                    ResearchDefinition r = _data.Research[i];
+                    if (string.IsNullOrEmpty(r.trainModel)) continue;
+                    if (!tiers.Contains(r.tier)) tiers.Add(r.tier);
+                    if (_done[i]) best = Math.Max(best, r.tier);
+                }
+                if (best < 0) return 0;
+                tiers.Sort();
+                return tiers.IndexOf(best) + 1;
+            }
+        }
+
         public bool Select(int index)
         {
             if (!IsAvailable(index)) return false;
@@ -80,9 +113,9 @@ namespace TransitEmpire.Simulation
             return cfg.basePerSecond + cfg.perStation * (float)Math.Pow(Math.Max(0, stations), cfg.stationExponent);
         }
 
-        public void Tick(float dt, int stations, Modifiers modifiers)
+        public void Tick(float dt, int stations, Modifiers modifiers, float flat = 0f)
         {
-            float rate = modifiers.Evaluate(Stats.Research, null, BaseRate(stations));
+            float rate = modifiers.Evaluate(Stats.Research, null, BaseRate(stations) + flat);
             LastRate = rate;
             AddPoints(rate * dt);
         }
@@ -111,6 +144,7 @@ namespace TransitEmpire.Simulation
             _done[index] = true;
             _progress[index] = _data.Research[index].cost;
             CompletedCount++;
+            _modelLevel = -1;
             Current = -1;
             Completed?.Invoke(_data.Research[index]);
             // Keep momentum: continue with the cheapest node that just became available.
@@ -161,6 +195,7 @@ namespace TransitEmpire.Simulation
                 int i = _data.ResearchIndex(kv.Key);
                 if (i >= 0 && !_done[i]) _progress[i] = Math.Min(kv.Value, _data.Research[i].cost * 0.999f);
             }
+            _modelLevel = -1;
             int cur = _data.ResearchIndex(save.current);
             Current = IsAvailable(cur) ? cur : -1;
         }

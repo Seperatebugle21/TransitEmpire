@@ -44,6 +44,7 @@ namespace TransitEmpire.Game
             sim.AchievementUnlocked += OnAchievement;
             sim.ResearchCompleted += OnResearchCompleted;
             sim.LineBuilt += OnLineBuilt;
+            sim.DecisionPosed += OnDecisionPosed;
 
             if (MapUnlocked)
             {
@@ -266,7 +267,16 @@ namespace TransitEmpire.Game
         {
             string body = !string.IsNullOrEmpty(r.trainModel) ? $"Your fleet is now the {r.trainModel}." : ResearchPanel.Effects(r);
             Game.Ui.Toasts.Show(r.icon, "Research complete: " + r.name, body, UiTheme.Moonlight, 5f);
+            if (!string.IsNullOrEmpty(r.trainModel)) Game.StationScene?.Reload();
             Game.Audio?.Play("event", 0.6f);
+        }
+
+        private void OnDecisionPosed(PendingDecision d)
+        {
+            // Open straight away when nothing else is happening; otherwise the HUD chip waits.
+            bool tutorial = Game.Ui.Tutorial != null && Game.Ui.Tutorial.Active;
+            if (!Transitioning && !Game.Ui.HasPopup && !Game.Ui.HasModal && !tutorial) DecisionPopup.Show();
+            else Game.Audio?.Play("event", 0.5f);
         }
 
         private void OnLineBuilt(Route route)

@@ -93,8 +93,7 @@ namespace TransitEmpire.Game
             bg.color = Palette.Abyss.ToColor();
             bg.raycastTarget = false;
 
-            _locoTex = sprites.ToTexture(DioramaRenderer.LocomotiveSide(), "scene_loco");
-            _carTex = sprites.ToTexture(DioramaRenderer.CarriageSide(), "scene_car");
+            CreateFleetTextures();
             _travellerTex = new Texture2D[6];
             for (int i = 0; i < _travellerTex.Length; i++) _travellerTex[i] = sprites.ToTexture(DioramaRenderer.Traveller(i, false), "scene_traveller_" + i);
             _vipTex = sprites.ToTexture(DioramaRenderer.Traveller(1, true), "scene_traveller_vip");
@@ -122,6 +121,20 @@ namespace TransitEmpire.Game
             }, owner: _group);
         }
 
+        private int _fleetModel = -1;
+
+        /// <summary>(Re)creates the side-view train art for the fleet's current train model.</summary>
+        private void CreateFleetTextures()
+        {
+            int model = Mathf.Clamp(_sim.Research.TrainModelLevel, 0, 4);
+            if (model == _fleetModel) return;
+            _fleetModel = model;
+            if (_locoTex != null) _sprites.Release(_locoTex);
+            if (_carTex != null) _sprites.Release(_carTex);
+            _locoTex = _sprites.ToTexture(DioramaRenderer.LocomotiveSide(model), "scene_loco_" + model);
+            _carTex = _sprites.ToTexture(DioramaRenderer.CarriageSide(model), "scene_car_" + model);
+        }
+
         private int PlatformsFor(int stationId) => Mathf.Clamp(_sim.Trains.Platforms(_sim.Network.Stations[stationId]), 1, 3);
 
         /// <summary>Re-renders the scene, e.g. after a platform upgrade.</summary>
@@ -129,6 +142,7 @@ namespace TransitEmpire.Game
 
         private void Load(int stationId)
         {
+            CreateFleetTextures();
             StationId = stationId;
             Station station = _sim.Network.Stations[stationId];
             int platforms = PlatformsFor(stationId);
@@ -224,7 +238,7 @@ namespace TransitEmpire.Game
                 _figures.Add(new List<Figure>());
             }
             Station station = _sim.Network.Stations[StationId];
-            _ambience.Build(_diorama, _layers[0].Image.rectTransform, _layers[1].Image.rectTransform, _layers[4].Image.rectTransform,
+            _ambience.Build(_diorama, _layers[0].Image.rectTransform, _layers[1].Image.rectTransform, _layers[3].Image.rectTransform, _layers[4].Image.rectTransform,
                 _stage, _root, StageWidth, StageHeight, _stageScale, MathUtil.Hash(_sim.Seed, 0xA4B, station.Id), Application.isMobilePlatform);
             Tweens.To(0f, 1f, 0.6f, a => { foreach (Layer l in _layers) if (l.Image != null) l.Image.color = new Color(1f, 1f, 1f, a); }, Ease.OutCubic);
         }
@@ -434,9 +448,19 @@ namespace TransitEmpire.Game
                 a.Beam.enabled = leftward;
                 a.Beam.color = HeadlampColor.WithAlpha(Mathf.Clamp01((night - 0.25f) / 0.5f) * 0.45f * flick);
 
-                // Steam when pulling away or arriving slowly; none while stopped.
+                // Steam for the older engines; electric trains spark at the wire instead.
                 a.PuffTimer -= dt;
-                if (pace > 0.02f && a.PuffTimer <= 0f)
+                if (_fleetModel >= 2)
+                {
+                    if (_fleetModel <= 3 && pace > 0.05f && a.PuffTimer <= 0f)
+                    {
+                        a.PuffTimer = 0.6f + (float)_random.NextDouble() * 2.5f;
+                        float roof = 96f * (_fleetModel == 2 ? 0.98f : 0.8f) * scale;
+                        float along = a.Cars.Count > 0 ? a.Cars[0].sizeDelta.x * 0.58f : 60f * scale;
+                        _ambience.EmitSpark(new Vector2(x + along, _diorama.TrackHeights[a.Slot] * StageHeight + roof));
+                    }
+                }
+                else if (pace > 0.02f && a.PuffTimer <= 0f)
                 {
                     a.PuffTimer = Mathf.Lerp(0.35f, 0.12f, pace);
                     float roof = 96f * 0.82f * scale;

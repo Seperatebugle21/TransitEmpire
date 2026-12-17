@@ -47,6 +47,35 @@ namespace TransitEmpire.Simulation
         public double freightEarned;
         public int upgradesBought;
         public int legacyPoints;
+        public SavedDecisions decisions = new SavedDecisions();
+        public double faresEarned;
+        public double commerceEarned;
+        public double rewardsEarned;
+        public List<float> incomeHistory = new List<float>();
+        public List<float> passengerHistory = new List<float>();
+    }
+
+    [Serializable]
+    public class SavedDecisions
+    {
+        public float timer;
+        public int answered;
+        public string pending;
+        public int station = -1;
+        public float remaining;
+        public double scale;
+        public List<SavedDecisionEffect> effects = new List<SavedDecisionEffect>();
+        public Dictionary<string, float> cooldowns = new Dictionary<string, float>();
+    }
+
+    [Serializable]
+    public class SavedDecisionEffect
+    {
+        public string source;
+        public int station = -1;
+        public float remaining;
+        /// <summary>Option index; negative (-(i+1)) means the option's failure effects.</summary>
+        public int option;
     }
 
     [Serializable]

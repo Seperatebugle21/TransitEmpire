@@ -52,6 +52,10 @@ All progression lives in `Simulation/Progression` and is engine-free:
 - `AchievementSystem` checks `achievements.json` metrics once a second.
 - `LegacyBonus` holds prestige points (kept in `SettingsData` so they survive a new world, and copied into the save).
 
+- `DecisionSystem` reads `decisions.json`. Its timer pauses while a decision is open, unanswered ones lapse, and chosen options add timed effects (an `IModifierSource`) or permanent population.
+- Landmarks are station upgrades with `"category": "landmark"` and `maxLevel` 1. `GameSimulation.LandmarkSlots` limits them by city level.
+- `GameSimulation` samples income and passengers per minute every 10 s (180 samples are saved) and keeps income totals per source.
+
 Permanent stat changes go through `Modifiers` via `IModifierSource` (research, city levels and legacy), next to upgrades and events. Rewards and grants do not count as income, so they never inflate the offline-earnings rate or fare contracts. Freight is computed per arrival from the leg's theme pair and distance. Shop and hotel income is paid once a second.
 
 ## Saves

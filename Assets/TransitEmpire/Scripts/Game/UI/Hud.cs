@@ -52,6 +52,10 @@ namespace TransitEmpire.Game
         public SettingsPanel SettingsPanel { get; private set; }
         public ResearchPanel ResearchPanel { get; private set; }
         public GoalsPanel GoalsPanel { get; private set; }
+        public StatsPanel StatsPanel { get; private set; }
+        private UiButton _decisionChip;
+        private TextMeshProUGUI _decisionText;
+        private Image _decisionTimer;
         public RectTransform ResearchRect { get; private set; }
         public RectTransform GoalsRect { get; private set; }
         private Image _researchFill;
@@ -71,6 +75,8 @@ namespace TransitEmpire.Game
             SettingsPanel = SettingsPanel.Create(transform);
             ResearchPanel = ResearchPanel.Create(transform);
             GoalsPanel = GoalsPanel.Create(transform);
+            StatsPanel = StatsPanel.Create(transform);
+            BuildDecisionChip();
             _shownMoney = Game.Sim.Money;
             SetVisible(false, true);
         }
@@ -89,6 +95,13 @@ namespace TransitEmpire.Game
             _money.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(98f, -12f), new Vector2(320f, 66f));
             _income = UiFactory.Text("Income", rt, "", 24f, FontWeight.Medium, UiTheme.Positive);
             _income.rectTransform.Place(new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(100f, 14f), new Vector2(320f, 34f));
+            // Tapping the treasury opens the ledger.
+            var ledger = rt.gameObject.AddComponent<UiButton>();
+            ledger.Background = panel;
+            ledger.BaseColor = panel.color;
+            ledger.Clicked += () => StatsPanel.Open();
+            Image chart = UiFactory.Icon("Ledger", rt, "chart", 26f, UiTheme.TextMuted);
+            chart.rectTransform.Place(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-16f, -16f), new Vector2(26f, 26f));
         }
 
         private void BuildClock()
@@ -139,6 +152,21 @@ namespace TransitEmpire.Game
             _goalsDot = UiFactory.Image("Dot", GoalsRect, Game.Sprites.Circle, UiTheme.Accent);
             _goalsDot.rectTransform.Place(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-4f, -4f), new Vector2(22f, 22f));
             _goalsDot.gameObject.SetActive(false);
+        }
+
+        private void BuildDecisionChip()
+        {
+            _decisionChip = UiFactory.Button("Decision", _root, "", "info", ButtonStyle.Secondary, () => DecisionPopup.Show());
+            RectTransform rt = (RectTransform)_decisionChip.transform;
+            rt.Place(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(28f, -200f), new Vector2(430f, 84f));
+            _decisionChip.IconImage.color = UiTheme.Accent;
+            _decisionText = _decisionChip.Label;
+            _decisionText.fontSize = 22f;
+            _decisionText.alignment = TextAlignmentOptions.Left;
+            _decisionTimer = UiFactory.ProgressBar("Timer", rt, UiTheme.Accent.WithAlpha(0.7f), out Image track);
+            ((RectTransform)_decisionTimer.transform.parent).Place(new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(70f, 10f), new Vector2(330f, 4f));
+            track.color = new Color(1f, 1f, 1f, 0.08f);
+            _decisionChip.gameObject.SetActive(false);
         }
 
         private void BuildExplore()
@@ -290,6 +318,16 @@ namespace TransitEmpire.Game
             // Research progress under its button; a dot on Goals when something new happened.
             int cur = sim.Research.Current;
             _researchFill.fillAmount = cur >= 0 ? sim.Research.Progress(cur) / sim.Data.Research[cur].cost : 0f;
+            PendingDecision pending = sim.Decisions.Pending;
+            bool chip = pending != null && DecisionPopup.Current == null;
+            if (_decisionChip.gameObject.activeSelf != chip) _decisionChip.gameObject.SetActive(chip);
+            if (chip)
+            {
+                _decisionText.text = "Decision: " + pending.Definition.title;
+                _decisionTimer.fillAmount = pending.Remaining / sim.Data.Balance.progression.decisions.expiry;
+                float pulse = 0.75f + 0.25f * Mathf.Sin(Time.unscaledTime * 4f);
+                _decisionChip.IconImage.color = UiTheme.Accent.WithAlpha(pulse);
+            }
             int goals = sim.Contracts.CompletedCount + sim.Achievements.UnlockedCount;
             if (_seenGoals < 0 || GoalsPanel.IsOpen) _seenGoals = goals;
             _goalsDot.gameObject.SetActive(goals > _seenGoals);

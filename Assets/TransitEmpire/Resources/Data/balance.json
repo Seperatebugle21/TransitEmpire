@@ -217,6 +217,20 @@
       "farePerPoint": 0.04,
       "researchPerPoint": 0.05,
       "startingMoneyPerPoint": 0.1
+    },
+    "decisions": {
+      "firstDelay": 150,
+      "intervalMin": 200,
+      "intervalMax": 340,
+      "expiry": 150,
+      "minStations": 2
+    },
+    "landmarks": {
+      "baseSlots": 1,
+      "extraSlotLevels": [
+        4,
+        8
+      ]
     }
   }
 }

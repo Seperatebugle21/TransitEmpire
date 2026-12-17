@@ -37,6 +37,19 @@ namespace TransitEmpire.Simulation
         public ContractSystem Contracts { get; }
         public AchievementSystem Achievements { get; }
         public LegacyBonus Legacy { get; }
+        public DecisionSystem Decisions { get; }
+
+        public double FaresEarned { get; private set; }
+        public double CommerceEarned { get; private set; }
+        public double RewardsEarned { get; private set; }
+        /// <summary>Income per minute sampled every <see cref="HistoryInterval"/> seconds (oldest first).</summary>
+        public List<float> IncomeHistory { get; } = new List<float>();
+        /// <summary>Passengers delivered per minute, sampled with the income history.</summary>
+        public List<float> PassengerHistory { get; } = new List<float>();
+        public const float HistoryInterval = 10f;
+        public const int HistoryLength = 180;
+        private float _historyTimer;
+        private long _historyDelivered;
 
         public int LinesBuilt { get; private set; }
         public double FreightEarned { get; private set; }
@@ -64,6 +77,7 @@ namespace TransitEmpire.Simulation
         public event Action<Contract> ContractCompleted;
         public event Action<AchievementDefinition> AchievementUnlocked;
         public event Action<ResearchDefinition> ResearchCompleted;
+        public event Action<PendingDecision> DecisionPosed;
 
         private GameSimulation(GameData data, int seed, int sessionSalt)
         {
@@ -85,6 +99,8 @@ namespace TransitEmpire.Simulation
             Contracts = new ContractSystem(data, MathUtil.Hash(seed, sessionSalt, 77));
             Achievements = new AchievementSystem(data);
             Legacy = new LegacyBonus(prog.legacy);
+            Decisions = new DecisionSystem(data);
+            Modifiers.AddSource(Decisions);
             Modifiers.AddSource(CityLevels);
             Modifiers.AddSource(Research);
             Modifiers.AddSource(Legacy);
@@ -97,6 +113,7 @@ namespace TransitEmpire.Simulation
             };
             Contracts.ContractCompleted += c => ContractCompleted?.Invoke(c);
             Achievements.Unlocked += a => AchievementUnlocked?.Invoke(a);
+            Decisions.Posed += d => DecisionPosed?.Invoke(d);
         }
 
         // ------------------------------------------------------------------ lifecycle
@@ -190,6 +207,13 @@ namespace TransitEmpire.Simulation
             sim.Research.Load(save.research);
             sim.Achievements.Load(save.achievements);
             sim.Contracts.Load(save.contracts, save.contractsCompleted, save.contractSwapCooldown, sim.Network.Stations.Count, sessionSalt);
+            sim.Decisions.Load(save.decisions, sim.Network.Stations.Count);
+            sim.FaresEarned = save.faresEarned;
+            sim.CommerceEarned = save.commerceEarned;
+            sim.RewardsEarned = save.rewardsEarned;
+            if (save.incomeHistory != null) sim.IncomeHistory.AddRange(save.incomeHistory);
+            if (save.passengerHistory != null) sim.PassengerHistory.AddRange(save.passengerHistory);
+            sim._historyDelivered = sim.Trains.Delivered;
             sim.Trains.EnsureTrainCounts();
             sim.InitProgression();
             return sim;
@@ -223,6 +247,12 @@ namespace TransitEmpire.Simulation
                 freightEarned = FreightEarned,
                 upgradesBought = UpgradesBought,
                 legacyPoints = Legacy.Points,
+                decisions = Decisions.Save(),
+                faresEarned = FaresEarned,
+                commerceEarned = CommerceEarned,
+                rewardsEarned = RewardsEarned,
+                incomeHistory = new List<float>(IncomeHistory),
+                passengerHistory = new List<float>(PassengerHistory),
                 stats = new SavedStats
                 {
                     passengersDelivered = Trains.Delivered,
@@ -292,7 +322,20 @@ namespace TransitEmpire.Simulation
                 s.RevenueRate.Advance(dt);
                 s.PassengerRate.Advance(dt);
             }
-            Research.Tick(dt, Network.Stations.Count, Modifiers);
+            float flat = 0f;
+            foreach (Station s in Network.Stations) flat += Modifiers.EvaluateUpgradesOnly(Stats.ResearchFlat, s, 0f);
+            Research.Tick(dt, Network.Stations.Count, Modifiers, flat);
+            Decisions.Tick(dt, this, _rng);
+            _historyTimer += dt;
+            if (_historyTimer >= HistoryInterval)
+            {
+                _historyTimer -= HistoryInterval;
+                IncomeHistory.Add((float)Income.PerMinute);
+                PassengerHistory.Add((Trains.Delivered - _historyDelivered) * (60f / HistoryInterval));
+                _historyDelivered = Trains.Delivered;
+                if (IncomeHistory.Count > HistoryLength) IncomeHistory.RemoveAt(0);
+                if (PassengerHistory.Count > HistoryLength) PassengerHistory.RemoveAt(0);
+            }
             Contracts.Tick(dt);
             Achievements.Tick(dt, this);
             TickCommerce(dt);
@@ -320,6 +363,7 @@ namespace TransitEmpire.Simulation
                 st.RevenueRate.Add(arrival.FreightRevenue);
             }
             double total = arrival.Revenue + arrival.FreightRevenue;
+            FaresEarned += arrival.Revenue;
             if (total > 0) AddMoney(total);
             if (arrival.Delivered > 0) Research.OnDelivered(arrival.Delivered, Modifiers);
             CheckCityLevel(arrival.StationId);
@@ -361,12 +405,16 @@ namespace TransitEmpire.Simulation
         /// <summary>Pays a completed contract (called by the contract board).</summary>
         internal void PayContract(Contract c)
         {
-            if (c.Reward > 0) AddMoney(c.Reward, false);
+            if (c.Reward > 0) { AddMoney(c.Reward, false); RewardsEarned += c.Reward; }
             if (c.ResearchReward > 0) Research.AddPoints(c.ResearchReward);
         }
 
         /// <summary>One-off rewards (achievements). Counted as earnings.</summary>
-        internal void GrantReward(double amount) => AddMoney(amount, false);
+        internal void GrantReward(double amount)
+        {
+            AddMoney(amount, false);
+            RewardsEarned += amount;
+        }
 
         // ------------------------------------------------------------------ freight & commerce
 
@@ -392,7 +440,8 @@ namespace TransitEmpire.Simulation
             FreightConfig cfg = Data.Balance.progression.freight;
             cfg.produces.TryGetValue(Data.Themes[from.ThemeIndex].id, out float p);
             cfg.consumes.TryGetValue(Data.Themes[to.ThemeIndex].id, out float c);
-            return cfg.baseTonnes * Math.Sqrt(p * c + 0.1) * Math.Sqrt(Math.Max(0.2, from.Population / 100000.0));
+            double supply = Modifiers.EvaluateUpgradesOnly(Stats.FreightSupply, from, 1f);
+            return cfg.baseTonnes * supply * Math.Sqrt(p * c + 0.1) * Math.Sqrt(Math.Max(0.2, from.Population / 100000.0));
         }
 
         /// <summary>Shop takings per second at a station.</summary>
@@ -430,6 +479,7 @@ namespace TransitEmpire.Simulation
                 _commerceTimer = 0f;
                 double pay = _commerceBuffer;
                 _commerceBuffer = 0;
+                CommerceEarned += pay;
                 AddMoney(pay);
             }
         }
@@ -524,6 +574,13 @@ namespace TransitEmpire.Simulation
                 case Metrics.Freight: return FreightEarned;
                 case Metrics.Upgrades: return UpgradesBought;
                 case Metrics.Legacy: return Legacy.Points;
+                case Metrics.Decisions: return Decisions.Answered;
+                case Metrics.Landmarks:
+                {
+                    int n = 0;
+                    foreach (Station s in Network.Stations) n += LandmarksBuilt(s);
+                    return n;
+                }
                 default: return 0;
             }
         }
@@ -610,6 +667,50 @@ namespace TransitEmpire.Simulation
         /// <summary>Whether an upgrade's research requirement is met.</summary>
         public bool UpgradeUnlocked(UpgradeDefinition def) => def != null && Research.IsDone(def.requires);
 
+        // ------------------------------------------------------------------ landmarks
+
+        public int LandmarkSlots(Station s)
+        {
+            LandmarkConfig cfg = Data.Balance.progression.landmarks;
+            int level = CityLevels.Level(s), slots = cfg.baseSlots;
+            foreach (int l in cfg.extraSlotLevels) if (level >= l) slots++;
+            return slots;
+        }
+
+        public int LandmarksBuilt(Station s)
+        {
+            int count = 0;
+            for (int i = 0; i < Data.Upgrades.Count; i++)
+                if (Data.Upgrades[i].IsLandmark && s.UpgradeLevels[i] > 0) count++;
+            return count;
+        }
+
+        /// <summary>Whether a landmark could be placed in this city (a free slot and not built yet).</summary>
+        public bool LandmarkSlotFree(UpgradeDefinition def, Station s) =>
+            !def.IsLandmark || s == null || Upgrades.GetLevel(def, s) > 0 || LandmarksBuilt(s) < LandmarkSlots(s);
+
+        // ------------------------------------------------------------------ decisions
+
+        public bool CanAffordDecision(int option) => CanAfford(Decisions.OptionCost(option));
+
+        public bool TryResolveDecision(int option, out DecisionOutcome outcome)
+        {
+            outcome = default;
+            PendingDecision pending = Decisions.Pending;
+            if (pending == null) return false;
+            double cost = Decisions.OptionCost(option), reward = Decisions.OptionReward(option);
+            if (!CanAfford(cost)) return false;
+            if (!Decisions.Resolve(this, option, _rng, out outcome)) return false;
+            if (cost > 0) TrySpend(cost);
+            if (reward > 0) { AddMoney(reward, false); RewardsEarned += reward; }
+            if (outcome.Research > 0)
+            {
+                outcome.Research *= (float)Math.Sqrt(Math.Max(1, Network.Stations.Count));
+                Research.AddPoints(outcome.Research);
+            }
+            return true;
+        }
+
         public bool TryPurchaseUpgrade(string upgradeId, int stationId)
         {
             UpgradeDefinition def = Data.Upgrade(upgradeId);
@@ -617,6 +718,7 @@ namespace TransitEmpire.Simulation
             Station station = def.ParsedScope == UpgradeScope.Station && stationId >= 0 && stationId < Network.Stations.Count
                 ? Network.Stations[stationId] : null;
             if (def.ParsedScope == UpgradeScope.Station && station == null) return false;
+            if (!LandmarkSlotFree(def, station)) return false;
             if (Upgrades.IsMaxed(def, station)) return false;
             double cost = Upgrades.GetCost(def, station);
             if (!TrySpend(cost)) return false;

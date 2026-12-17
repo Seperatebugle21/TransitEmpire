@@ -278,5 +278,185 @@
         "perLevel": 0.15
       }
     ]
+  },
+  {
+    "id": "lm_market_hall",
+    "name": "Market Hall",
+    "icon": "briefcase",
+    "baseCost": 18000,
+    "description": "A covered market beside the station. More travellers, and the shops do well.",
+    "effects": [
+      {
+        "stat": "demand",
+        "perLevel": 0.15
+      },
+      {
+        "stat": "shopIncome",
+        "perLevel": 2,
+        "mode": "add"
+      }
+    ],
+    "scope": "station",
+    "category": "landmark",
+    "maxLevel": 1,
+    "costGrowth": 1.0
+  },
+  {
+    "id": "lm_museum",
+    "name": "City Museum",
+    "icon": "cultural",
+    "baseCost": 26000,
+    "requires": "tourism_board",
+    "description": "Galleries and old locomotives. Tourists come from far away.",
+    "effects": [
+      {
+        "stat": "type:tourist",
+        "perLevel": 0.8
+      },
+      {
+        "stat": "hotelIncome",
+        "perLevel": 2,
+        "mode": "add"
+      }
+    ],
+    "scope": "station",
+    "category": "landmark",
+    "maxLevel": 1,
+    "costGrowth": 1.0
+  },
+  {
+    "id": "lm_factory",
+    "name": "Works & Foundry",
+    "icon": "industrial",
+    "baseCost": 24000,
+    "requires": "goods_yards",
+    "description": "Smoke and sparks day and night. The city sends far more freight.",
+    "effects": [
+      {
+        "stat": "freightSupply",
+        "perLevel": 0.8
+      },
+      {
+        "stat": "type:worker",
+        "perLevel": 0.5
+      }
+    ],
+    "scope": "station",
+    "category": "landmark",
+    "maxLevel": 1,
+    "costGrowth": 1.0
+  },
+  {
+    "id": "lm_university",
+    "name": "University",
+    "icon": "info",
+    "baseCost": 30000,
+    "description": "Lecture halls and laboratories. Adds research points and business travellers.",
+    "effects": [
+      {
+        "stat": "researchFlat",
+        "perLevel": 0.6,
+        "mode": "add"
+      },
+      {
+        "stat": "type:business",
+        "perLevel": 0.4
+      }
+    ],
+    "scope": "station",
+    "category": "landmark",
+    "maxLevel": 1,
+    "costGrowth": 1.0
+  },
+  {
+    "id": "lm_terminal",
+    "name": "Grand Terminal",
+    "icon": "station",
+    "baseCost": 40000,
+    "requires": "block_signals",
+    "description": "A cathedral of iron and glass: an extra platform and much faster boarding.",
+    "effects": [
+      {
+        "stat": "platforms",
+        "perLevel": 1,
+        "mode": "add"
+      },
+      {
+        "stat": "processing",
+        "perLevel": 0.4
+      },
+      {
+        "stat": "waitingCapacity",
+        "perLevel": 0.5
+      }
+    ],
+    "scope": "station",
+    "category": "landmark",
+    "maxLevel": 1,
+    "costGrowth": 1.0
+  },
+  {
+    "id": "lm_stadium",
+    "name": "Stadium",
+    "icon": "people",
+    "baseCost": 22000,
+    "description": "Match days fill every train. A big boost to ordinary travellers.",
+    "effects": [
+      {
+        "stat": "demand",
+        "perLevel": 0.25
+      },
+      {
+        "stat": "type:standard",
+        "perLevel": 0.3
+      }
+    ],
+    "scope": "station",
+    "category": "landmark",
+    "maxLevel": 1,
+    "costGrowth": 1.0
+  },
+  {
+    "id": "lm_opera",
+    "name": "Opera House",
+    "icon": "music",
+    "baseCost": 34000,
+    "requires": "business_class",
+    "description": "Velvet seats and chandeliers. VIPs arrive in style and pay handsomely.",
+    "effects": [
+      {
+        "stat": "vipChance",
+        "perLevel": 1.0
+      },
+      {
+        "stat": "vipFare",
+        "perLevel": 0.25
+      }
+    ],
+    "scope": "station",
+    "category": "landmark",
+    "maxLevel": 1,
+    "costGrowth": 1.0
+  },
+  {
+    "id": "lm_harbour",
+    "name": "Harbour Office",
+    "icon": "coastal",
+    "baseCost": 20000,
+    "description": "Shipping agents and warehouses. More freight and more travellers for the ferries.",
+    "effects": [
+      {
+        "stat": "freightSupply",
+        "perLevel": 0.4
+      },
+      {
+        "stat": "demand",
+        "perLevel": 0.1
+      }
+    ],
+    "scope": "station",
+    "category": "landmark",
+    "maxLevel": 1,
+    "costGrowth": 1.0
   }
 ]

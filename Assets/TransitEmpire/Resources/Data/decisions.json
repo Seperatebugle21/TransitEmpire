@@ -1,0 +1,573 @@
+[
+  {
+    "id": "lantern_festival",
+    "title": "Lantern Festival",
+    "icon": "festival",
+    "target": "station",
+    "weight": 12,
+    "body": "{city} is holding its lantern festival tonight. The mayor asks whether the railway will run extra services.",
+    "options": [
+      {
+        "label": "Run extra trains",
+        "description": "Crowds pour onto the platforms of {city}.",
+        "cost": 0.12,
+        "reward": 0,
+        "research": 0,
+        "population": 0,
+        "duration": 200,
+        "effects": [
+          {
+            "stat": "demand",
+            "value": 1.7
+          },
+          {
+            "stat": "trainsPerRoute",
+            "value": 1,
+            "mode": "add",
+            "global": true
+          }
+        ],
+        "chance": 1
+      },
+      {
+        "label": "Business as usual",
+        "description": "The festival goes on without you.",
+        "cost": 0,
+        "reward": 0,
+        "research": 0,
+        "population": 0,
+        "duration": 180,
+        "effects": [],
+        "chance": 1
+      }
+    ]
+  },
+  {
+    "id": "newspaper",
+    "title": "The Morning Courier",
+    "icon": "megaphone",
+    "weight": 10,
+    "body": "A journalist wants a front-page interview about your railway. What do you talk about?",
+    "options": [
+      {
+        "label": "Speed and modern trains",
+        "description": "Readers want to try the fast new trains.",
+        "cost": 0,
+        "reward": 0,
+        "research": 0,
+        "population": 0,
+        "duration": 240,
+        "effects": [
+          {
+            "stat": "demand",
+            "value": 1.18
+          }
+        ],
+        "chance": 1
+      },
+      {
+        "label": "Comfort and service",
+        "description": "Well-to-do travellers take notice.",
+        "cost": 0,
+        "reward": 0,
+        "research": 0,
+        "population": 0,
+        "duration": 240,
+        "effects": [
+          {
+            "stat": "vipChance",
+            "value": 1.8
+          },
+          {
+            "stat": "vipFare",
+            "value": 1.15
+          }
+        ],
+        "chance": 1
+      }
+    ]
+  },
+  {
+    "id": "engineer_strike",
+    "title": "Engineers' Union",
+    "icon": "warning",
+    "weight": 8,
+    "minStations": 3,
+    "body": "The engineers demand better pay and threaten a go-slow across the network.",
+    "options": [
+      {
+        "label": "Raise their pay",
+        "description": "The engineers are satisfied, and work a little harder.",
+        "cost": 0.18,
+        "reward": 0,
+        "research": 0,
+        "population": 0,
+        "duration": 300,
+        "effects": [
+          {
+            "stat": "trainSpeed",
+            "value": 1.05
+          }
+        ],
+        "chance": 1
+      },
+      {
+        "label": "Refuse",
+        "description": "Trains crawl for a while as the engineers work to rule.",
+        "cost": 0,
+        "reward": 0,
+        "research": 0,
+        "population": 0,
+        "duration": 150,
+        "effects": [
+          {
+            "stat": "trainSpeed",
+            "value": 0.7
+          },
+          {
+            "stat": "processing",
+            "value": 0.8
+          }
+        ],
+        "chance": 1
+      }
+    ]
+  },
+  {
+    "id": "inventor",
+    "title": "A Curious Inventor",
+    "icon": "spark",
+    "weight": 9,
+    "body": "An inventor arrives with blueprints for a remarkable new device and asks for funding.",
+    "options": [
+      {
+        "label": "Fund the prototype",
+        "description": "It works! Your engineers learn a great deal.",
+        "cost": 0.2,
+        "reward": 0,
+        "research": 90,
+        "population": 0,
+        "duration": 180,
+        "effects": [],
+        "chance": 0.75,
+        "failText": "The prototype explodes in a puff of smoke. The engineers still learn something."
+      },
+      {
+        "label": "Show them the door",
+        "description": "The inventor tries a rival instead.",
+        "cost": 0,
+        "reward": 0,
+        "research": 0,
+        "population": 0,
+        "duration": 180,
+        "effects": [],
+        "chance": 1
+      }
+    ]
+  },
+  {
+    "id": "royal_visit",
+    "title": "A Royal Visit",
+    "icon": "crown",
+    "target": "station",
+    "weight": 7,
+    "minStations": 3,
+    "body": "A royal party will pass through {city} this week. Shall we prepare the station?",
+    "options": [
+      {
+        "label": "Roll out the red carpet",
+        "description": "Dignitaries flock to {city}.",
+        "cost": 0.1,
+        "reward": 0,
+        "research": 0,
+        "population": 0,
+        "duration": 240,
+        "effects": [
+          {
+            "stat": "vipChance",
+            "value": 4
+          },
+          {
+            "stat": "vipFare",
+            "value": 1.3
+          }
+        ],
+        "chance": 1
+      },
+      {
+        "label": "No fuss",
+        "description": "The royals travel quietly.",
+        "cost": 0,
+        "reward": 0,
+        "research": 0,
+        "population": 0,
+        "duration": 180,
+        "effects": [],
+        "chance": 1
+      }
+    ]
+  },
+  {
+    "id": "storm_warning",
+    "title": "Storm Warning",
+    "icon": "fog",
+    "weight": 8,
+    "body": "The weather office warns of a violent storm sweeping in from the sea.",
+    "options": [
+      {
+        "label": "Slow all trains",
+        "description": "Trains run carefully through the wind and rain.",
+        "cost": 0,
+        "reward": 0,
+        "research": 0,
+        "population": 0,
+        "duration": 120,
+        "effects": [
+          {
+            "stat": "trainSpeed",
+            "value": 0.82
+          }
+        ],
+        "chance": 1
+      },
+      {
+        "label": "Keep to the timetable",
+        "description": "Your trains brave the storm without trouble.",
+        "cost": 0,
+        "reward": 0,
+        "research": 0,
+        "population": 0,
+        "duration": 180,
+        "effects": [],
+        "chance": 0.55,
+        "failText": "Fallen trees block the lines. Services are badly delayed.",
+        "failEffects": [
+          {
+            "stat": "trainSpeed",
+            "value": 0.5
+          },
+          {
+            "stat": "demand",
+            "value": 0.85
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "investor",
+    "title": "An Eager Investor",
+    "icon": "briefcase",
+    "weight": 8,
+    "minStations": 3,
+    "body": "A banker offers a large sum for a share of your ticket income.",
+    "options": [
+      {
+        "label": "Sell the shares",
+        "description": "Money now; smaller fares for a while.",
+        "cost": 0,
+        "reward": 0.45,
+        "research": 0,
+        "population": 0,
+        "duration": 360,
+        "effects": [
+          {
+            "stat": "fare",
+            "value": 0.88
+          }
+        ],
+        "chance": 1
+      },
+      {
+        "label": "Keep the railway yours",
+        "description": "You thank the banker politely.",
+        "cost": 0,
+        "reward": 0,
+        "research": 0,
+        "population": 0,
+        "duration": 180,
+        "effects": [],
+        "chance": 1
+      }
+    ]
+  },
+  {
+    "id": "tourist_agency",
+    "title": "Travel Agency",
+    "icon": "flag",
+    "target": "station",
+    "weight": 9,
+    "body": "A travel agency wants to sell holiday tickets to {city}.",
+    "options": [
+      {
+        "label": "Sign the partnership",
+        "description": "Holidaymakers stream towards {city}.",
+        "cost": 0.1,
+        "reward": 0,
+        "research": 0,
+        "population": 0,
+        "duration": 300,
+        "effects": [
+          {
+            "stat": "type:tourist",
+            "value": 2.2
+          },
+          {
+            "stat": "demand",
+            "value": 1.15
+          }
+        ],
+        "chance": 1
+      },
+      {
+        "label": "Decline",
+        "description": "The agency promotes the seaside instead.",
+        "cost": 0,
+        "reward": 0,
+        "research": 0,
+        "population": 0,
+        "duration": 180,
+        "effects": [],
+        "chance": 1
+      }
+    ]
+  },
+  {
+    "id": "coal_price",
+    "title": "Fuel Prices",
+    "icon": "chart",
+    "weight": 7,
+    "body": "Fuel prices are climbing. Your quartermaster suggests buying a large stock now.",
+    "options": [
+      {
+        "label": "Stock up",
+        "description": "Well-fuelled trains run at full power.",
+        "cost": 0.12,
+        "reward": 0,
+        "research": 0,
+        "population": 0,
+        "duration": 300,
+        "effects": [
+          {
+            "stat": "trainSpeed",
+            "value": 1.12
+          },
+          {
+            "stat": "trainAcceleration",
+            "value": 1.15
+          }
+        ],
+        "chance": 1
+      },
+      {
+        "label": "Wait and see",
+        "description": "Prices settle again. Nothing changes.",
+        "cost": 0,
+        "reward": 0,
+        "research": 0,
+        "population": 0,
+        "duration": 240,
+        "effects": [],
+        "chance": 0.5,
+        "failText": "Prices keep rising and the trains run on short rations.",
+        "failEffects": [
+          {
+            "stat": "trainSpeed",
+            "value": 0.85
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "school_trip",
+    "title": "School Outing",
+    "icon": "people",
+    "target": "station",
+    "weight": 8,
+    "body": "Schools in {city} ask for cheap tickets for a day out.",
+    "options": [
+      {
+        "label": "Half-price tickets",
+        "description": "Children fill the carriages and their parents follow.",
+        "cost": 0,
+        "reward": 0,
+        "research": 0,
+        "population": 0,
+        "duration": 240,
+        "effects": [
+          {
+            "stat": "demand",
+            "value": 1.5
+          },
+          {
+            "stat": "fare",
+            "value": 0.8
+          }
+        ],
+        "chance": 1
+      },
+      {
+        "label": "Normal fares",
+        "description": "The outing goes by coach instead.",
+        "cost": 0,
+        "reward": 0,
+        "research": 0,
+        "population": 0,
+        "duration": 180,
+        "effects": [],
+        "chance": 1
+      }
+    ]
+  },
+  {
+    "id": "mayor_road",
+    "title": "The Mayor's Request",
+    "icon": "station",
+    "target": "station",
+    "weight": 7,
+    "minStations": 3,
+    "body": "The mayor of {city} offers to pave the roads to your station if the railway shares the cost.",
+    "options": [
+      {
+        "label": "Share the cost",
+        "description": "New roads bring new residents: {city} grows for good.",
+        "cost": 0.22,
+        "reward": 0,
+        "research": 0,
+        "population": 0.15,
+        "duration": 180,
+        "effects": [],
+        "chance": 1
+      },
+      {
+        "label": "Not this year",
+        "description": "The mayor is disappointed.",
+        "cost": 0,
+        "reward": 0,
+        "research": 0,
+        "population": 0,
+        "duration": 180,
+        "effects": [],
+        "chance": 1
+      }
+    ]
+  },
+  {
+    "id": "lost_luggage",
+    "title": "Lost Luggage",
+    "icon": "warning",
+    "weight": 8,
+    "body": "A wagon of suitcases went missing. The passengers are furious and the newspapers are listening.",
+    "options": [
+      {
+        "label": "Refund everyone",
+        "description": "Grumbling turns to grudging respect.",
+        "cost": 0.05,
+        "reward": 0,
+        "research": 0,
+        "population": 0,
+        "duration": 180,
+        "effects": [],
+        "chance": 1
+      },
+      {
+        "label": "Blame the porters",
+        "description": "Some passengers take the coach for a while.",
+        "cost": 0,
+        "reward": 0,
+        "research": 0,
+        "population": 0,
+        "duration": 200,
+        "effects": [
+          {
+            "stat": "demand",
+            "value": 0.85
+          }
+        ],
+        "chance": 1
+      }
+    ]
+  },
+  {
+    "id": "night_market",
+    "title": "Night Market",
+    "icon": "festival",
+    "target": "station",
+    "weight": 7,
+    "body": "Traders want to hold a night market in the concourse of {city}.",
+    "options": [
+      {
+        "label": "Welcome them",
+        "description": "The market draws crowds, and the stalls pay rent.",
+        "cost": 0,
+        "reward": 0.08,
+        "research": 0,
+        "population": 0,
+        "duration": 300,
+        "effects": [
+          {
+            "stat": "demand",
+            "value": 1.3
+          }
+        ],
+        "chance": 1
+      },
+      {
+        "label": "Keep the concourse clear",
+        "description": "Travellers move freely; nothing changes.",
+        "cost": 0,
+        "reward": 0,
+        "research": 0,
+        "population": 0,
+        "duration": 180,
+        "effects": [],
+        "chance": 1
+      }
+    ]
+  },
+  {
+    "id": "rival_rumour",
+    "title": "Rival Rumours",
+    "icon": "megaphone",
+    "weight": 6,
+    "minStations": 4,
+    "body": "Rumour has it a rival company is spreading stories about unsafe trains.",
+    "options": [
+      {
+        "label": "Advertise in every paper",
+        "description": "Your posters drown out the rumours.",
+        "cost": 0.12,
+        "reward": 0,
+        "research": 0,
+        "population": 0,
+        "duration": 300,
+        "effects": [
+          {
+            "stat": "demand",
+            "value": 1.2
+          }
+        ],
+        "chance": 1
+      },
+      {
+        "label": "Ignore it",
+        "description": "The rumours fade on their own.",
+        "cost": 0,
+        "reward": 0,
+        "research": 0,
+        "population": 0,
+        "duration": 300,
+        "effects": [],
+        "chance": 0.5,
+        "failText": "The rumours stick. Some travellers stay away.",
+        "failEffects": [
+          {
+            "stat": "demand",
+            "value": 0.88
+          }
+        ]
+      }
+    ]
+  }
+]
