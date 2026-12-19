@@ -18,7 +18,35 @@ namespace TransitEmpire.Verify
             t.Add(("Atlas is 10x larger with unique, consistent ids", AtlasShape));
             t.Add(("Countries are generated lazily, in order, identically", LazyGeneration));
             t.Add(("Countries open only after serious progress", CountriesOpen));
+            t.Add(("Fog: the mask's border matches the endless mist around it", FogBorder));
         }
+
+        private static void FogBorder()
+        {
+            GameData d = TestData.Load();
+            var sim = GameSimulation.NewGame(d, 1357, Now);
+            AtlasGenerator.EnsureThrough(sim.World, 3);
+            var renderer = new TransitEmpire.Procedural.FogRenderer(sim.World, 256);
+            var stations = sim.Network.Stations.Select(st => st.Position).ToList();
+            var continents = new HashSet<int> { 0 };
+            TransitEmpire.Procedural.Rgba edge = TransitEmpire.Procedural.FogRenderer.EdgeColor;
+            foreach (int[] open in new[] { new[] { 0 }, new[] { 0, 1, 2, 3 } })
+            {
+                var fog = renderer.Render(stations, continents, new HashSet<int>(open));
+                TransitEmpire.Procedural.Image img = fog.Image;
+                float worst = 0f;
+                for (int x = 0; x < img.Width; x++)
+                    foreach (int y in new[] { 0, img.Height - 1 })
+                        worst = Math.Max(worst, Diff(img.Get(x, y), edge));
+                for (int y = 0; y < img.Height; y++)
+                    foreach (int x in new[] { 0, img.Width - 1 })
+                        worst = Math.Max(worst, Diff(img.Get(x, y), edge));
+                Assert.True(worst < 0.03f, $"Mask border differs from the surrounding mist by {worst:0.000} with {open.Length} countries open");
+            }
+        }
+
+        private static float Diff(TransitEmpire.Procedural.Rgba a, TransitEmpire.Procedural.Rgba b) =>
+            Math.Max(Math.Max(Math.Abs(a.r - b.r), Math.Abs(a.g - b.g)), Math.Max(Math.Abs(a.b - b.b), Math.Abs(a.a - b.a)));
 
         private static void HomeIdentical()
         {

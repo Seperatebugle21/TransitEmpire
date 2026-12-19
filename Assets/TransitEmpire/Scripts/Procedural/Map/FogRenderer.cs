@@ -31,6 +31,14 @@ namespace TransitEmpire.Procedural
         public const float MarginKm = 2400f;
         /// <summary>Distance over which the mist thickens into a locked country (km).</summary>
         public const float BorderFadeKm = 520f;
+        /// <summary>Over this distance from the mask's border the mist settles to <see cref="EdgeColor"/>.</summary>
+        public const float EdgeSettleKm = 600f;
+
+        /// <summary>
+        /// The mist's colour along the mask's border. The game surrounds the mask with endless mist of
+        /// exactly this colour, so however far the camera zooms out the view never ends in an edge.
+        /// </summary>
+        public static Rgba EdgeColor => Rgba.Lerp(Palette.FogDeep, Palette.Mist, 0.35f);
 
         private readonly WorldMap _map;
         private readonly Noise _edgeNoise;
@@ -95,7 +103,11 @@ namespace TransitEmpire.Procedural
                         float local = baseAlpha * (1f - reveal[y * width + x]);
                         a = MathUtil.Lerp(local, 1f, closed);
                     }
-                    Rgba c = Rgba.Lerp(Palette.FogDeep, Palette.Mist, 0.35f + n * 0.3f);
+                    // Towards the border the texture settles to the plain edge colour (and full cover).
+                    float border = Math.Min(Math.Min(x + 0.5f, width - x - 0.5f), Math.Min(y + 0.5f, height - y - 0.5f)) * kmPerPx;
+                    float settle = MathUtil.SmoothStep(0f, EdgeSettleKm, border);
+                    a = MathUtil.Lerp(1f, a, settle);
+                    Rgba c = Rgba.Lerp(Palette.FogDeep, Palette.Mist, 0.35f + n * 0.3f * settle);
                     img.Pixels[y * width + x] = c.WithAlpha(a);
                 }
             });

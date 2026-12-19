@@ -22,6 +22,10 @@ namespace TransitEmpire.Game
         private readonly WorldMap _world;
         private readonly Material _material;
         private SpriteRenderer _current;
+        private readonly SpriteRenderer[] _frame = new SpriteRenderer[4];
+        private Sprite _frameSprite;
+        /// <summary>How far the plain mist around the mask reaches (km): beyond any zoom the camera allows.</summary>
+        private const float FrameKm = 250000f;
         private bool _busy;
         private bool _pending;
 
@@ -112,18 +116,61 @@ namespace TransitEmpire.Game
             Sprite sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), Vector2.zero, ppu, 0, SpriteMeshType.FullRect);
             SpriteRenderer sr = MapUtil.CreateSprite("Fog Mask", _root, sprite, MapSorting.Fog, new Color(1f, 1f, 1f, alpha));
             sr.transform.position = new Vector3(fog.X0, fog.Y0, 0f);
-            if (_material != null)
-            {
-                sr.sharedMaterial = _material;
-                // Wisps locked to the world: ≈1070 km swirls wherever this mask starts and however large it is.
-                const float wispKm = 6400f / 6f;
-                var block = new MaterialPropertyBlock();
-                sr.GetPropertyBlock(block);
-                block.SetFloat("_NoiseScale", 1f);
-                block.SetVector("_NoiseOffset", new Vector4(fog.X0 / wispKm, fog.Y0 / wispKm, fog.SpanX / wispKm, fog.SpanY / wispKm));
-                sr.SetPropertyBlock(block);
-            }
+            ApplyMist(sr, fog.X0, fog.Y0, fog.SpanX, fog.SpanY);
+            PlaceFrame(fog.X0, fog.Y0, fog.SpanX, fog.SpanY);
             return sr;
+        }
+
+        private void ApplyMist(SpriteRenderer sr, float x0, float y0, float spanX, float spanY)
+        {
+            if (_material == null) return;
+            sr.sharedMaterial = _material;
+            // Wisps locked to the world: ≈1070 km swirls wherever this sprite starts and however large it is.
+            const float wispKm = 6400f / 6f;
+            var block = new MaterialPropertyBlock();
+            sr.GetPropertyBlock(block);
+            block.SetFloat("_NoiseScale", 1f);
+            block.SetVector("_NoiseOffset", new Vector4(x0 / wispKm, y0 / wispKm, spanX / wispKm, spanY / wispKm));
+            sr.SetPropertyBlock(block);
+        }
+
+        /// <summary>
+        /// Four strips of plain mist around the mask, so opening more countries (and zooming further
+        /// out) never shows where the mask ends. The mask's border settles to the same colour.
+        /// </summary>
+        private void PlaceFrame(float x0, float y0, float spanX, float spanY)
+        {
+            if (_frameSprite == null)
+            {
+                const int n = 4;
+                var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, name = "fog_frame" };
+                Color edge = FogRenderer.EdgeColor.ToColor();
+                var pixels = new Color[n * n];
+                for (int i = 0; i < pixels.Length; i++) pixels[i] = edge;
+                tex.SetPixels(pixels);
+                tex.Apply(false, true);
+                // One unit per sprite, so a strip's scale is its size in km.
+                _frameSprite = Sprite.Create(tex, new Rect(0, 0, n, n), Vector2.zero, n, 0, SpriteMeshType.FullRect);
+            }
+            float x1 = x0 + spanX, y1 = y0 + spanY;
+            // Left and right run the full height; top and bottom fill between them. Each overlaps the
+            // mask by a hair so no seam of light shows between them.
+            const float lap = 0.5f;
+            Rect[] strips =
+            {
+                Rect.MinMaxRect(x0 - FrameKm, y0 - FrameKm, x0 + lap, y1 + FrameKm),
+                Rect.MinMaxRect(x1 - lap, y0 - FrameKm, x1 + FrameKm, y1 + FrameKm),
+                Rect.MinMaxRect(x0, y0 - FrameKm, x1, y0 + lap),
+                Rect.MinMaxRect(x0, y1 - lap, x1, y1 + FrameKm),
+            };
+            for (int i = 0; i < 4; i++)
+            {
+                if (_frame[i] == null) _frame[i] = MapUtil.CreateSprite("Fog Frame", _root, _frameSprite, MapSorting.Fog, Color.white);
+                Rect r = strips[i];
+                _frame[i].transform.position = new Vector3(r.xMin, r.yMin, 0f);
+                _frame[i].transform.localScale = new Vector3(r.width, r.height, 1f);
+                ApplyMist(_frame[i], r.xMin, r.yMin, r.width, r.height);
+            }
         }
 
         public void SetVisible(bool visible) => _root.gameObject.SetActive(visible);
