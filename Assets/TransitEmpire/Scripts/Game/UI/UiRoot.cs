@@ -102,6 +102,40 @@ namespace TransitEmpire.Game
             return safe;
         }
 
+        // ------------------------------------------------------------------ photo mode
+
+        /// <summary>The interface is hidden so the map or the station can be enjoyed on its own.</summary>
+        public bool PhotoMode { get; private set; }
+        private RectTransform _photoRoot;
+
+        public void SetPhotoMode(bool on)
+        {
+            if (PhotoMode == on) return;
+            PhotoMode = on;
+            foreach (RectTransform r in new[] { HudRoot, OverlayRoot })
+            {
+                Canvas c = r != null ? r.GetComponentInParent<Canvas>() : null;
+                if (c != null) c.enabled = !on;
+            }
+            if (on && _photoRoot == null) BuildPhotoControls();
+            if (_photoRoot != null) _photoRoot.gameObject.SetActive(on);
+            Game.Audio?.Play(on ? "whoosh" : "close", 0.4f);
+        }
+
+        private void BuildPhotoControls()
+        {
+            _photoRoot = CreateCanvas("Photo Canvas", 26, true);
+            UiButton back = UiFactory.Button("Show Interface", _photoRoot, null, "eye", ButtonStyle.Icon, () => SetPhotoMode(false));
+            var rt = (RectTransform)back.transform;
+            rt.Place(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-28f, -28f), new Vector2(84f, 84f));
+            var group = back.gameObject.AddComponent<CanvasGroup>();
+            group.alpha = 0.45f;
+            TMPro.TextMeshProUGUI hint = UiFactory.Text("Hint", _photoRoot, "Tap the eye to bring the interface back", 22f,
+                FontWeight.Medium, UiTheme.TextSecondary, TMPro.TextAlignmentOptions.Right);
+            hint.rectTransform.Place(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-128f, -48f), new Vector2(560f, 40f));
+            Tweens.To(1f, 0f, 1.2f, a => { if (hint != null) hint.alpha = a; }, Ease.InCubic, delay: 3.5f, owner: hint);
+        }
+
         /// <summary>A burst of embers over everything (wonders, new countries, story chapters).</summary>
         public void Celebrate(int count = 70)
         {
@@ -120,6 +154,8 @@ namespace TransitEmpire.Game
 
         public void PushModal(IModal modal)
         {
+            // Anything that asks for the player's attention brings the interface back.
+            if (PhotoMode) SetPhotoMode(false);
             if (!_modals.Contains(modal)) _modals.Add(modal);
             Game.Input.MapInputEnabled = false;
         }
@@ -134,6 +170,7 @@ namespace TransitEmpire.Game
         /// <summary>Closes the top-most modal. Returns false if there was none.</summary>
         public bool Back()
         {
+            if (PhotoMode) { SetPhotoMode(false); return true; }
             if (_modals.Count == 0) return false;
             _modals[_modals.Count - 1].Close();
             return true;

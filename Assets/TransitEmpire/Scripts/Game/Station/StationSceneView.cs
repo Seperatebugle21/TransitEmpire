@@ -803,7 +803,7 @@ namespace TransitEmpire.Game
 
         private void OnTrainArrived(TrainArrival arrival)
         {
-            if (!IsShown || arrival.StationId != StationId || _diorama == null) return;
+            if (!IsShown || arrival.StationId != StationId || _diorama == null || _figures.Count == 0) return;
             if (!_trains.TryGetValue(arrival.TrainId, out TrainActor actor)) return;
             float trainX = actor.Root.anchoredPosition.x, trainWidth = actor.Root.sizeDelta.x;
             float doorX = trainX + trainWidth * 0.5f;

@@ -76,7 +76,7 @@ namespace TransitEmpire.Game
 
         private void OnTapped(Vector2 screen)
         {
-            if (Transitioning || Game.Ui.HasModal) return;
+            if (Transitioning || Game.Ui.HasModal || Game.Ui.PhotoMode) return;
             if (Mode == ViewMode.Map) Game.Map.HandleTap(screen);
         }
 

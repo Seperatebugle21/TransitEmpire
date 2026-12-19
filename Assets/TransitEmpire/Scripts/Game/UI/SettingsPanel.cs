@@ -61,6 +61,14 @@ namespace TransitEmpire.Game
                 InfoRow("Time played", NumberFormat.Duration(sim.PlayTime));
             }
 
+            Section("Look around");
+            UiButton photo = UiFactory.Button("Photo Mode", Content, "Photo mode: hide the interface", "camera", ButtonStyle.Secondary, () =>
+            {
+                Close();
+                Game.Ui.SetPhotoMode(true);
+            });
+            Height(photo, 84f);
+
             Section("Help");
             UiButton tutorial = UiFactory.Button("Tutorial", Content, "Replay tutorial", "info", ButtonStyle.Secondary, () =>
             {

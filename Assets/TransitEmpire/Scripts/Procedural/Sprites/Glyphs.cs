@@ -19,7 +19,7 @@ namespace TransitEmpire.Procedural
             "vip", "explore", "lock", "chart", "wrench", "sun", "fog", "wheat", "briefcase", "spark",
             "festival", "megaphone", "hall", "gate", "lounge", "speed", "carriage", "schedule", "seat",
             "signal", "flag", "crown", "info", "music", "sound", "check", "globe", "warning", "station",
-            "book", "binoculars", "textsize", "vibrate", "play",
+            "book", "binoculars", "textsize", "vibrate", "play", "camera", "eye",
         };
 
         private struct Ctx
@@ -91,6 +91,8 @@ namespace TransitEmpire.Procedural
                 case "textsize": TextSize(c); break;
                 case "vibrate": Vibrate(c); break;
                 case "play": Poly(c, -0.42f, -0.62f, -0.42f, 0.62f, 0.62f, 0f); break;
+                case "camera": Camera(c); break;
+                case "eye": Eye(c); break;
                 default: c.P.Ring(cx, cy, c.S(0.7f), c.S(0.14f), color); break;
             }
             painter.Mode = saved;
@@ -532,6 +534,26 @@ namespace TransitEmpire.Procedural
             Rect(c, -0.22f, 0.05f, 0.22f, 0.35f, 0.06f);
             var e = Eraser(c);
             Erase(c, () => { Circle(e, -0.45f, -0.3f, 0.2f); Circle(e, 0.45f, -0.3f, 0.2f); });
+        }
+
+        private static void Camera(Ctx c)
+        {
+            // Body, viewfinder hump and a lens ring.
+            Rect(c, -0.85f, -0.55f, 0.85f, 0.45f, 0.16f);
+            Rect(c, -0.32f, 0.35f, 0.18f, 0.62f, 0.08f);
+            var e = Eraser(c);
+            Erase(c, () => Circle(e, 0f, -0.05f, 0.36f));
+            Circle(c, 0f, -0.05f, 0.2f);
+            Circle(c, 0.58f, 0.25f, 0.07f);
+        }
+
+        private static void Eye(Ctx c)
+        {
+            // An almond outline with the iris and pupil.
+            Poly(c, -0.9f, 0f, -0.45f, 0.42f, 0f, 0.55f, 0.45f, 0.42f, 0.9f, 0f, 0.45f, -0.42f, 0f, -0.55f, -0.45f, -0.42f);
+            var e = Eraser(c);
+            Erase(c, () => Poly(e, -0.7f, 0f, -0.36f, 0.3f, 0f, 0.4f, 0.36f, 0.3f, 0.7f, 0f, 0.36f, -0.3f, 0f, -0.4f, -0.36f, -0.3f));
+            Circle(c, 0f, 0f, 0.27f);
         }
 
         private static void TextSize(Ctx c)

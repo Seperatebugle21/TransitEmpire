@@ -21,7 +21,19 @@ The brief: sad, quiet colours and a painterly, non-cartoonish finish, in the spi
 
 Detail only appears when the camera is close enough to see it: field patterns once a field spans several pixels, crowns down to single trees, ridge creases rounded so mountains don't read as folded paper, gentler relief light close up. Cities are perimeter blocks with gabled roofs lit from the upper left, cast shadows, courtyards, parks and a station yard laid along the main line. Rails are a single centred track (ballast, four sleepers per repeat, two moonlit rails) so trains sit on them. Light sprites fade to zero at every border and the station mist band fades top and bottom, so nothing shows a hard edge.
 
-Station halls come in five types, chosen from theme, city level and seed. The distant skyline is drawn in the far layer with haze, sparse warm windows and red warning lights on the tallest towers; each country has its own silhouettes.
+Station buildings come in 288 types (twelve architectures in six national manners and four grades), chosen from the country, the city's theme and landscape and its level. The distant skyline is drawn in the far layer with haze, sparse warm windows and red warning lights on the tallest towers; each country has its own silhouettes.
+
+## People
+
+Travellers are silhouettes, never faces: dark coats, dresses and capes with a cold rim of moonlight on the back of the head and shoulders, the odd muted scarf or hat band (oxblood, teal, ochre, dusk violet, moss). Luggage is the only warm-toned detail on a figure. Their walk is an eight-frame two-segment gait (thigh, shin, a planted shoe, counter-swinging arms, the body rising over the standing leg); standing figures breathe, shift their weight and glance aside. A walking traveller's frame follows the distance covered, so feet never slide.
+
+## Towns from above
+
+Up close a town should read as a place people live, not a diagram. Streets are a mid blue-grey with lighter pavements and kerbs, never black lines; roofs carry the light (one slope towards the moon, one away), ridges catch a highlight, party walls and chimneys break the rows, and every building throws a short shadow to the lower right onto the street or the courtyard behind. Trees are round crowns lit on the moon side over their own shadow. Each country keeps the same dusk grade but has its own roofs and plan, so crossing a border is visible at every zoom.
+
+## Story scenes
+
+Painted in four parallax layers at the device's resolution: sky and moon, far land, middle ground and the foreground subject, with warm points of light (lamps, windows, a stove) that flicker gently and smoke that rises from chimneys and engines. Snow, embers, motes or birds belong to the scene, not the screen. The narration is set in Barlow on a dark band and typed at reading speed. Reduce motion stills the drift and zoom and shows the text at once.
 
 ## Typography
 

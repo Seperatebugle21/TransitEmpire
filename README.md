@@ -6,7 +6,9 @@ reveals a hidden city, which joins your network by a line to its nearest station
 on their own, passengers pay when they arrive, and the map slowly comes out of the mist.
 
 ![World map](Docs/Previews/map_view_mock.png)
-![Station dioramas](Docs/Previews/station_dioramas.png)
+![Station dioramas](Docs/Previews/station_dioramas.jpg)
+![Story scenes](Docs/Previews/cutscenes.jpg)
+![Towns up close, as each country builds them](Docs/Previews/towns_up_close.jpg)
 
 ## Snelstart (Nederlands)
 
@@ -20,8 +22,8 @@ on their own, passengers pay when they arrive, and the map slowly comes out of t
 
 | Area | State |
 | --- | --- |
-| Simulation (world generation, cities, passengers, trains, economy, events, upgrades, research, contracts, achievements, decisions, landmarks, freight, lines, legacy, statistics, saves) | Implemented, engine-free, covered by 36 headless tests (including old-save compatibility for the atlas) |
-| Procedural art and audio (terrain, fog, sprites, dioramas, icons, SFX, generative music) | Implemented, rendered and inspected headlessly (see `Docs/Previews`) |
+| Simulation (world generation, cities, passengers, trains, economy, events, upgrades, research, contracts, achievements, decisions, landmarks, freight, lines, legacy, statistics, story, train classes, station types, logbook, national works, offline earnings, saves) | Implemented, engine-free, covered by 47 headless tests (including old-save compatibility for the atlas and the offline-earnings timing) |
+| Procedural art and audio (terrain, towns up close, fog, sprites, dioramas, station buildings, train classes, travellers, story scenes, icons, SFX, generative music) | Implemented, rendered and inspected headlessly (see `Docs/Previews`) |
 | Unity layer (map, station view, UI, input, audio playback, boot) | Implemented; compiles in Unity 6000.0.40f1 and builds for iOS in CI without errors or warnings. It has **not yet been played in the Editor or on a device**. Expect some layout and tuning work after the first run. |
 | Editor setup and build menu | Runs in CI (batch mode) before every iOS build. Not yet tried interactively. |
 | GitHub Actions IPA workflow | Working: produces `TransitEmpire-unsigned.ipa` (about 38 MB) with Xcode 16.4. |
@@ -35,7 +37,7 @@ on their own, passengers pay when they arrive, and the map slowly comes out of t
 - **Passengers** (normal, VIP, tourist, business, worker) with real destinations, routed over the network (Dijkstra). Fares depend on distance and are **paid on arrival**.
 - **Weighted random events**, plus station, fleet and network upgrades.
 - **Two views**. The station view (a layered parallax diorama with arriving trains and travellers) is the only view at first. The world map unfolds once you have a second city. The transitions dive into and rise out of the map.
-- **Mobile first**: touch gestures through the Input System (legacy fallback included), safe-area aware UI, TextMeshPro, battery-saver mode, autosave and save-on-background with offline earnings, and versioned saves with migration.
+- **Mobile first**: touch gestures through the Input System (legacy fallback included), safe-area aware UI, TextMeshPro, battery-saver mode, autosave and save-on-background with offline earnings, and versioned saves with migration. Offline earnings pay exactly the time you were away: closing and reopening a few seconds later pays nothing, and returning from the home screen (app still in memory) pays the gap once.
 - **City levels**: every city grows from level 1 to 10 as travellers pass through, gaining demand, concourse room and fares.
 - **Research**: a 21-node tree across five eras (Diesel → Electric → Silver Arrow → Moonline Maglev). It unlocks freight, station shops and hotels, block signalling, cheaper lines, faster research and more (`Resources/Data/research.json`).
 - **Contracts**: three short-term jobs at a time (bring travellers to a city, carry VIPs, earn a sum, grow a city, haul freight...) with money and research rewards. They can be swapped after a cooldown.
@@ -51,10 +53,17 @@ on their own, passengers pay when they arrive, and the map slowly comes out of t
 - **Evening light**: windows switch on one by one at dusk (and some go dark late at night), towns glow around their stations on the night map, and sunrise and sunset warm the sky and the map.
 - **Guided tutorial**: a 10-step coach (explore, map, station, upgrades) that waits for you to do each step. It can be skipped and replayed from Settings → Help.
 - **Light and weather**: gas lamps flicker and pour light onto the platforms, locomotives switch on headlamps at dusk, the sea glints under the moon, sun shafts slant through the haze by day and stars twinkle at night. Deterministic weather fronts drift across the world (rain, snow, dawn fog, the odd lightning flash in a night storm). Trains rock on the rail joints, steam billows when they pull out, travellers wander along the platforms, ferries bob with a wake, cloud shadows sweep the land, and small flocks of birds cross the map.
-- **The atlas: 15 countries, 15× the old map.** Your home country is exactly the world you already had: every station, site, line and price stays where it was (a test checks this bit for bit). Around it lie 14 more countries, each with its own continents, climate and skyline style. They sit under thick mist until you open them, and the camera cannot pan into closed countries. Once every continent at home is reached and you run enough stations, **Voyage to ⟨country⟩** links a port abroad by a long sea route. Countries further out are wealthier: fares and local upgrade prices are 1.6×, 2.2×, 2.8× and so on.
+- **The atlas: 45 countries (9 × 5), 45× the old map.** Your home country is exactly the world you already had: every station, site, line and price stays where it was (a test checks this bit for bit). Around it lie 44 more countries, each with its own continents, climate, landscape (shires, archipelagos, highlands, drylands, fjords, plains, rain coasts, lake country, the frozen north, ash isles) and manner of building. Countries are generated lazily, one at a time, in a fixed order, so the same seed always grows the same atlas. They sit under thick mist until you open them, and the camera cannot pan into closed countries. Once every continent at home is reached and you run enough stations, **Voyage to ⟨country⟩** links a port abroad by a long sea route. Countries further out are wealthier: fares and local upgrade prices are 1.6×, 2.2×, 2.8× and so on.
 - **Late-game progression**: each foreign country adds levels to the classic upgrades. It also unlocks new ones (Metro Interchange, Skyline Concourse, Airport Link, Pressurised Cars, Sleeper Suites, International Alliance, Continental Express, Global Brand, Vacuum Tube Trunk), two new landmarks (Grand Terminus, World Exhibition Hall), three new research eras (Across borders → One World Railway) and country achievements. Prices climb steeply.
-- **Zoom right down to the rails**: the map streams detail tiles as you zoom in, from 1.5 km per pixel down to a few metres per pixel. You see fields and hedgerows, single tree crowns, rivers at their real width, and every city's streets, roofs, courtyards, parks and station yard (bigger cities spread further). Up close, the inked lines become real track with ballast, sleepers and steel rails, on the exact path the trains follow.
-- **Station halls**: five architectures (iron arch, modern butterfly canopies, Gothic brick terminus with a clock tower, a timber country halt, a glass vault). Behind them a distant city skyline grows with the city's level, built in its country's style: steep northern gables, southern domes, eastern tiered roofs, glass towers, or canal-house gables.
+- **Zoom right down to the rails**: the map streams detail tiles as you zoom in, from 1.5 km per pixel down to 3 metres per pixel. You see fields and hedgerows, single tree crowns, rivers at their real width, and every city as a real town: an old town inside a tree-lined ring boulevard, avenues with rows of trees and centre lines, pavements and kerbs, terraced houses with two-slope roofs, ridges, chimneys and dormers casting moonlit shadows, courtyards and gardens, parks with ponds, paved squares with statues, a church on its own plaza, a station square with a fountain, and detached houses in gardens at the edge of town. Each country builds differently: radial old towns with slate roofs at home and in the north, a dense terracotta grid in the south, a green-tiled chessboard plan in the east, flat-roofed blocks in modern countries, and rings of canals with bridges in canal country (bigger cities spread further). Up close, the inked lines become real track with ballast, sleepers and steel rails, on the exact path the trains follow.
+- **288 station types**: 12 architectures (halt, timber depot, brick station, iron shed, Gothic hall, glass arcade, clock tower, rotunda, harbour station, mountain chalet, arcade, concrete concourse) built in six national manners (steep northern slate with finials, southern hipped roofs, eastern up-turned tiers with lanterns, modern slabs with light strips, canal-house stepped gables, and home gables with chimneys), in four grades that are rebuilt grander as the city grows. Behind them a distant city skyline grows with the city's level, built in its country's style.
+- **455 train classes**: every country's railway builds its own engines and coaches across five generations (steam with tenders or tanks and real wheel arrangements, diesel hood and cab units and railcars, electric box-cabs, articulated sets and multiple units, streamliners, maglevs), each with its own name, livery and specifications. About one train in five is a heritage class from an earlier generation. The station view draws the actual class of each train; the map tints it in its livery.
+- **The logbook**: every train class and station type you have seen is recorded, country by country, with silhouettes for the ones still to find. Every ten entries raise fares by 1%.
+- **Story: "The Long Dusk"**: 14 chapters told as painted, animated scenes (parallax layers, flickering lamps, drifting smoke, snow, embers and birds, a typewriter narration). The prologue plays on first launch and later chapters arrive as the railway grows. Scenes can be skipped, re-read from the **Journal**, or filed silently (Settings). The Journal also introduces the people of the line.
+- **National works**: every country has its own seven works (five from its culture, one from its landscape and a wonder), priced against that country's opening price. They stay hidden until you open the country.
+- **Living stations**: travellers walk with planted feet (eight-frame gait, swinging arms, coats, dresses, capes, hats, suitcases, umbrellas, children), stand and fidget, step down from arriving trains and walk to the exits, and board at the doors. Station clocks keep game time, smoke curls from the town's chimneys, flocks cross the sky by day, moths circle the lamps on warm nights and clouds drift past.
+- **Living map**: boats with wakes sail along the coasts (lanterns lit at night), and lighthouses by your coastal stations sweep the water after dark.
+- **Settings**: text size (Normal, Large, Larger, applied live everywhere), story scenes on or off, earnings labels, reduce motion, battery saver, haptics on big moments, keep screen awake, frame rate, and a **photo mode** that hides the interface.
 - **Audio is synthesised on the device**: 12 sound effects plus endless generative music and ambience.
 
 ## Requirements
@@ -108,7 +117,8 @@ Without these secrets, the *verify* job still runs and passes, and the Unity job
 
 ```
 Assets/TransitEmpire/
-  Resources/Data/      balance.json, themes.json, events.json, upgrades.json, city_names.txt   ← tune the game here
+  Resources/Data/      balance.json, themes.json, events.json, upgrades.json, research.json, story.json,
+                       country_works.json, decisions.json, achievements.json, city_names.txt   ← tune the game here
   Resources/Fonts/     Barlow (SIL OFL)
   Resources/Shaders/   TransitEmpireSprite (unlit, pipeline-agnostic), TransitEmpireMist (fog)
   Scripts/Simulation/  engine-free game rules (no UnityEngine references)
@@ -134,6 +144,8 @@ Previews and the balance report:
 ```bash
 dotnet run --project Tools/Verify/Tests -c Release -- previews
 ```
+
+A single group of previews: `previews cutscenes`, `previews trains`, `previews stations`, `previews figures` or `previews tiles` (towns up close in every national style).
 
 ```bash
 dotnet run --project Tools/Verify/Tests -c Release -- balance
