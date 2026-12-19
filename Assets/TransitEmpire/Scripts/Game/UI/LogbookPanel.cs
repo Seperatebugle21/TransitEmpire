@@ -118,7 +118,9 @@ namespace TransitEmpire.Game
 
         protected override void Tick()
         {
-            for (int n = 0; n < 3 && _pending.Count > 0; n++)
+            // A few milliseconds of painting per frame (at least one picture), so scrolling stays smooth.
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            for (int n = 0; _pending.Count > 0 && (n == 0 || clock.Elapsed.TotalMilliseconds < 6.0); n++)
             {
                 (RawImage image, TrainClass cls) = _pending.Dequeue();
                 if (image == null) continue;

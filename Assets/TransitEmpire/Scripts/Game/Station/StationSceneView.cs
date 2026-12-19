@@ -188,7 +188,15 @@ namespace TransitEmpire.Game
             int style = _sim.World.RegionOfContinent(station.ContinentId)?.Style ?? 0;
             StationType type = _sim.StationTypeOf(station);
             _builtType = type != null ? type.Id : -1;
-            StartCoroutine(Build(token, theme, features, platforms, seed, level, style, type));
+            // The classes now serving this station are painted with the scene, off the main thread.
+            var classes = new List<TrainClass>();
+            foreach (int routeId in station.RouteIds)
+                foreach (int trainId in _sim.Network.Routes[routeId].TrainIds)
+                {
+                    TrainClass c = _sim.ClassOf(_sim.Trains.Trains[trainId]);
+                    if (c != null && !classes.Contains(c) && classes.Count < 12) classes.Add(c);
+                }
+            StartCoroutine(Build(token, theme, features, platforms, seed, level, style, type, classes));
         }
 
         /// <summary>The station building shown (it is rebuilt grander when the city grows a grade).</summary>
@@ -202,16 +210,19 @@ namespace TransitEmpire.Game
             if (type != null && type.Id != _builtType) Load(StationId);
         }
 
-        private IEnumerator Build(int token, string theme, SiteFeature features, int platforms, int seed, int level, int style, StationType type)
+        private IEnumerator Build(int token, string theme, SiteFeature features, int platforms, int seed, int level, int style, StationType type,
+            List<TrainClass> classes)
         {
             DioramaLayers layers = null;
             byte[][] bytes = null;
+            var painted = new List<(TrainClass cls, PImage loco, PImage car)>();
             Task task = Task.Run(() =>
             {
                 layers = DioramaRenderer.Render(theme, features, platforms, seed, (int)ImageWidth, (int)ImageHeight, level, style, -1, type);
                 PImage[] all = { layers.Sky, layers.Far, layers.Mid, layers.City, layers.Shed, layers.Platform };
                 bytes = new byte[all.Length][];
                 for (int i = 0; i < all.Length; i++) bytes[i] = all[i].ToRgba32();
+                foreach (TrainClass c in classes) painted.Add((c, TrainArt.Locomotive(c), TrainArt.Carriage(c)));
             });
             while (!task.IsCompleted) yield return null;
             if (token != _buildToken) yield break;
@@ -221,6 +232,8 @@ namespace TransitEmpire.Game
                 yield break;
             }
             ClearScene();
+            foreach ((TrainClass cls, PImage loco, PImage car) in painted)
+                _classTex[cls.Id] = new[] { _sprites.ToTexture(loco, "scene_loco_" + cls.Id), _sprites.ToTexture(car, "scene_car_" + cls.Id) };
             _carriages = Mathf.Clamp(1 + Mathf.RoundToInt(2f * _sim.Trains.Capacity / Mathf.Max(1f, _sim.Data.Balance.trains.baseCapacity)), 3, 7);
             _diorama = layers;
             _builtPlatforms = platforms;
