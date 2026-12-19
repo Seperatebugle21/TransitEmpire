@@ -16,6 +16,8 @@ namespace TransitEmpire.Game
         private readonly List<(UiButton button, double cost)> _lineButtons = new List<(UiButton, double)>();
         private TextMeshProUGUI _eventLine;
         private float _tick;
+        private readonly List<Image> _starIcons = new List<Image>();
+        private Image _starFill;
 
         public static StationPanel Create(Transform host)
         {
@@ -66,6 +68,35 @@ namespace TransitEmpire.Game
                 TextMeshProUGUI b = UiFactory.Text("Bonus", cardRt, "◆  " + bonus, 21f, FontWeight.Medium, themeColor);
                 b.textWrappingMode = TextWrappingModes.Normal;
             }
+            CityFind find = sim.Finds.Of(s);
+            if (find.Rarity != FindRarity.Common)
+            {
+                Color fc = MomentumHud.RarityColor(find.Rarity);
+                TextMeshProUGUI f = UiFactory.Text("Find", cardRt,
+                    $"<b>{CityFinds.RarityName(find.Rarity).ToUpperInvariant()} · {find.Name}</b>  ·  fares ×{find.Fare:0.##}\n<size=85%><color=#8496A2>{find.Description}</color></size>",
+                    21f, FontWeight.Medium, fc);
+                f.textWrappingMode = TextWrappingModes.Normal;
+            }
+
+            // Stars: every few upgrade levels bought here multiply the fares.
+            Section("Stars");
+            RectTransform starRow = UiFactory.Rect("Stars", Content);
+            Height(starRow, 112f);
+            _starIcons.Clear();
+            for (int i = 0; i < sim.Stars.MaxStars; i++)
+            {
+                Image star = UiFactory.Icon("Star", starRow, "star", 44f, UiTheme.TextMuted);
+                star.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(6f + i * 52f, -2f), new Vector2(44f, 44f));
+                _starIcons.Add(star);
+            }
+            TextMeshProUGUI starHint = UiFactory.Caption("Next", starRow, "", 18f, UiTheme.TextMuted, TextAlignmentOptions.Right);
+            starHint.rectTransform.Place(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-6f, -10f), new Vector2(300f, 30f));
+            _stats["starHint"] = starHint;
+            _starFill = UiFactory.ProgressBar("Bar", starRow, UiTheme.Accent, out _);
+            ((RectTransform)_starFill.transform.parent).Place(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(6f, -60f), new Vector2(620f, 10f));
+            TextMeshProUGUI starText = UiFactory.Text("Bonus", starRow, "", 19f, FontWeight.Regular, UiTheme.TextMuted);
+            starText.rectTransform.Place(new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(6f, 2f), new Vector2(620f, 30f));
+            _stats["starText"] = starText;
 
             // City level.
             Section("City");
@@ -216,6 +247,12 @@ namespace TransitEmpire.Game
             float fill = cap > 0 ? Mathf.Clamp01((float)s.Waiting / cap) : 0f;
             _waitingFill.fillAmount = Mathf.Lerp(_waitingFill.fillAmount, fill, 0.5f);
             _waitingFill.color = fill > 0.85f ? UiTheme.Negative : UiTheme.Moonlight;
+            int stars = sim.Stars.Stars(s), levels = sim.Stars.Levels(s), next = sim.Stars.NextThreshold(s), prev = sim.Stars.PreviousThreshold(s);
+            for (int i = 0; i < _starIcons.Count; i++)
+                if (_starIcons[i] != null) _starIcons[i].color = i < stars ? UiTheme.Accent : new Color(1f, 1f, 1f, 0.12f);
+            if (_starFill != null) _starFill.fillAmount = next < 0 ? 1f : Mathf.Clamp01((levels - prev) / (float)Mathf.Max(1, next - prev));
+            Set("starHint", next < 0 ? "EVERY STAR EARNED" : $"{levels} / {next} UPGRADE LEVELS");
+            Set("starText", $"Fares here ×{sim.Stars.FareMultiplier(stars):0.##}" + (next < 0 ? "" : $"   ·   next star ×{sim.Stars.FareMultiplier(stars + 1):0.##}"));
             int level = sim.CityLevels.Level(s);
             Set("level", $"Level {level}");
             float lp = sim.CityLevels.Progress(s);

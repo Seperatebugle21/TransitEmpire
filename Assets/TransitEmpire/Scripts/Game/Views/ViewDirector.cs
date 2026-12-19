@@ -46,6 +46,8 @@ namespace TransitEmpire.Game
             sim.LineBuilt += OnLineBuilt;
             sim.DecisionPosed += OnDecisionPosed;
             sim.Logbook.Logged += OnLogged;
+            sim.AutoScouted += OnAutoScouted;
+            sim.StationStarred += OnStationStarred;
 
             if (MapUnlocked)
             {
@@ -222,6 +224,39 @@ namespace TransitEmpire.Game
                     + "× higher, and its national works are waiting in the Company panel.", UiTheme.Accent, 8f);
             }
             PlayDiscovery(result);
+        }
+
+        /// <summary>Plays the full reveal of a city found some other way (a scout's tip).</summary>
+        public void ShowDiscovery(DiscoveryResult result)
+        {
+            if (Transitioning) return;
+            PlayDiscovery(result);
+        }
+
+        private void OnAutoScouted(DiscoveryResult result)
+        {
+            GameSimulation sim = Game.Sim;
+            Station s = sim.Network.Stations[result.StationId];
+            CityFind find = sim.Finds.Of(s);
+            if (Mode == ViewMode.Map) Game.Map.QuickDiscovery(result);
+            Game.Audio?.Play("discover", 0.45f);
+            if (find.Rarity != FindRarity.Common)
+            {
+                Game.Ui.Toasts.Show("explore", $"{CityFinds.RarityName(find.Rarity)} find: {s.Name}",
+                    $"{find.Name}. {find.Description} Fares there ×{find.Fare:0.##}.", MomentumHud.RarityColor(find.Rarity), 6f);
+                if (find.Rarity == FindRarity.Legendary) Game.Ui.Celebrate(50);
+            }
+            else
+                Game.Ui.Toasts.Show("auto", "Survey office: " + s.Name, $"{sim.Data.Themes[s.ThemeIndex].cityLabel ?? sim.Data.Themes[s.ThemeIndex].name} joins the network.", UiTheme.Moonlight, 3f);
+        }
+
+        private void OnStationStarred(Station s, int stars)
+        {
+            string ordinal = stars == 1 ? "first" : stars == 2 ? "second" : stars == 3 ? "third" : stars + "th";
+            Game.Ui.Toasts.Show("star", $"{s.Name} earns its {ordinal} star",
+                $"Fares there are now ×{Game.Sim.Stars.FareMultiplier(stars):0.##}.", UiTheme.Accent, 5f);
+            Game.Audio?.Play("vip", 0.8f);
+            Game.Ui.Celebrate(35);
         }
 
         private void PlayDiscovery(DiscoveryResult result)

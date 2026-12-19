@@ -349,5 +349,95 @@
     "metric": "stations",
     "target": 150,
     "reward": 10000000000000.0
+  },
+  {
+    "id": "first_rush",
+    "name": "Rush Hour",
+    "description": "Call your first rush hour.",
+    "icon": "bolt",
+    "metric": "rushes",
+    "target": 1,
+    "reward": 2000
+  },
+  {
+    "id": "rush_fifty",
+    "name": "Clockwork Crowds",
+    "description": "Call 50 rush hours.",
+    "icon": "bolt",
+    "metric": "rushes",
+    "target": 50,
+    "reward": 2000000
+  },
+  {
+    "id": "first_opportunity",
+    "name": "Quick Hands",
+    "description": "Seize your first opportunity.",
+    "icon": "coin",
+    "metric": "opportunities",
+    "target": 1,
+    "reward": 1500
+  },
+  {
+    "id": "hundred_opportunities",
+    "name": "Never Miss a Train",
+    "description": "Seize 100 opportunities.",
+    "icon": "coin",
+    "metric": "opportunities",
+    "target": 100,
+    "reward": 5000000
+  },
+  {
+    "id": "first_star",
+    "name": "A Star on the Map",
+    "description": "Earn a station its first star.",
+    "icon": "star",
+    "metric": "maxStars",
+    "target": 1,
+    "reward": 20000
+  },
+  {
+    "id": "six_stars",
+    "name": "Six-Star Terminus",
+    "description": "Earn a station every star.",
+    "icon": "star",
+    "metric": "maxStars",
+    "target": 6,
+    "reward": 50000000
+  },
+  {
+    "id": "rare_find",
+    "name": "Something Special",
+    "description": "Discover a rare or legendary city.",
+    "icon": "explore",
+    "metric": "finds",
+    "target": 1,
+    "reward": 50000
+  },
+  {
+    "id": "legendary_find",
+    "name": "The Stuff of Legend",
+    "description": "Discover a legendary city.",
+    "icon": "crown",
+    "metric": "legendary",
+    "target": 1,
+    "reward": 10000000
+  },
+  {
+    "id": "week_streak",
+    "name": "Like Clockwork",
+    "description": "Collect the daily timetable seven days in a row.",
+    "icon": "gift",
+    "metric": "streak",
+    "target": 7,
+    "reward": 25000000
+  },
+  {
+    "id": "survey_office",
+    "name": "The Survey Office",
+    "description": "Let the survey office find 25 cities.",
+    "icon": "auto",
+    "metric": "surveyed",
+    "target": 25,
+    "reward": 1000000
   }
 ]

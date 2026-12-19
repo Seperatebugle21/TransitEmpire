@@ -17,9 +17,12 @@ namespace TransitEmpire.Game
             ThemeDefinition theme = sim.Data.Themes[s.ThemeIndex];
             Color themeColor = Conversions.Hex(theme.color);
 
-            DiscoveryPopup d = Create<DiscoveryPopup>("Discovery", new Vector2(980f, 720f), false);
+            CityFind find = sim.Finds.Of(s);
+            bool special = find.Rarity != FindRarity.Common;
+            Color findColor = MomentumHud.RarityColor(find.Rarity);
+            DiscoveryPopup d = Create<DiscoveryPopup>("Discovery", new Vector2(980f, special ? 800f : 720f), false);
 
-            Image halo = UiFactory.Image("Halo", d.Body, Game.Sprites.Glow, themeColor.WithAlpha(0.35f));
+            Image halo = UiFactory.Image("Halo", d.Body, Game.Sprites.Glow, (special ? findColor : themeColor).WithAlpha(special ? 0.5f : 0.35f));
             halo.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -110f), new Vector2(300f, 300f));
             Image medallion = UiFactory.Image("Medallion", d.Body, Game.Sprites.StationMarker(theme.icon ?? theme.id, theme.color), Color.white);
             medallion.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -110f), new Vector2(150f, 150f));
@@ -51,6 +54,23 @@ namespace TransitEmpire.Game
             }
             if (theme.bonuses.Count > 0)
                 d.AddText(string.Join("   ◆   ", theme.bonuses), 21f, FontWeight.Medium, themeColor.WithAlpha(0.9f), -534f, 32f);
+
+            if (special)
+            {
+                // A find: what is special here, in the rarity's colour, with a little fanfare.
+                Image band = UiFactory.Image("Find", d.Body, Game.Sprites.Pill, findColor.WithAlpha(0.14f));
+                band.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -578f), new Vector2(860f, 74f));
+                TextMeshProUGUI ft = UiFactory.Text("FindText", band.rectTransform,
+                    $"<b>{CityFinds.RarityName(find.Rarity).ToUpperInvariant()} FIND · {find.Name.ToUpperInvariant()}</b>   fares here ×{find.Fare:0.##}\n<size=80%><color=#A7B4BE>{find.Description}</color></size>",
+                    22f, FontWeight.Medium, findColor, TextAlignmentOptions.Center);
+                ft.rectTransform.Stretch(20f, 20f, 4f, 4f);
+                Tweens.To(0f, 1f, 0.6f, t => { if (band != null) band.rectTransform.localScale = new Vector3(Mathf.Lerp(0.6f, 1f, Tweens.Evaluate(Ease.OutBack, t)), 1f, 1f); }, Ease.Linear, null, 0.5f);
+                if (find.Rarity >= FindRarity.Rare)
+                {
+                    Game.Audio?.Play("vip", 0.9f);
+                    if (find.Rarity == FindRarity.Legendary) Game.Ui.Celebrate();
+                }
+            }
 
             d.AddButton("Continue", null, ButtonStyle.Secondary, d.Close, -200f, 360f);
             d.AddButton("Visit station", "station", ButtonStyle.Primary, () => { d.Close(); visit?.Invoke(); }, 200f, 360f);

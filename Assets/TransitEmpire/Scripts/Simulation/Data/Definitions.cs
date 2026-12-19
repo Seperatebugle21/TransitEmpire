@@ -20,7 +20,49 @@ namespace TransitEmpire.Simulation
         public TimeConfig time = new TimeConfig();
         public ProgressionConfig progression = new ProgressionConfig();
         public AtlasConfig atlas = new AtlasConfig();
+        public MomentumConfig momentum = new MomentumConfig();
         public List<string> continentNames = new List<string>();
+    }
+
+    /// <summary>
+    /// Pace and play: what keeps the railway moving between big purchases. Ceilings keep the next
+    /// goal minutes away (a price never exceeds that many seconds of steady income); rush hour is the
+    /// player's own lever; opportunities are short-lived surprises worth tapping; stars reward
+    /// investing in one station; the daily timetable rewards coming back.
+    /// </summary>
+    [Serializable]
+    public class MomentumConfig
+    {
+        /// <summary>A new city never costs more than this many seconds of steady income.</summary>
+        public float cityCeilingSeconds = 150f;
+        /// <summary>The ceiling only applies once the railway has this many stations.</summary>
+        public int ceilingFromStations = 6;
+        /// <summary>How much of the excess over the ceiling is still asked (0 = hard cap, 1 = no ceiling).</summary>
+        public float ceilingSoftness = 0.25f;
+        public float continentCeilingSeconds = 540f;
+        public float regionCeilingSeconds = 1500f;
+        /// <summary>Smoothing time of the steady income the ceilings are measured against.</summary>
+        public float steadyIncomeSmoothing = 45f;
+
+        public float rushSeconds = 40f;
+        public float rushCooldown = 180f;
+        public float rushFare = 2f;
+        public float rushSpeed = 1.5f;
+
+        public float opportunityFirst = 25f;
+        public float opportunityMin = 45f;
+        public float opportunityMax = 105f;
+        public float opportunityLifetime = 15f;
+        public float frenzySeconds = 30f;
+        public float frenzyFare = 3f;
+
+        public List<int> starThresholds = new List<int> { 10, 25, 45, 70, 100, 140 };
+        public float farePerStar = 0.5f;
+
+        /// <summary>Daily timetable rewards in minutes of steady income, day 1 to 7 (then it repeats).</summary>
+        public List<float> dailyMinutes = new List<float> { 5f, 8f, 12f, 16f, 20f, 25f, 40f };
+
+        public int autoScoutFromStations = 12;
     }
 
     /// <summary>
@@ -564,5 +606,15 @@ namespace TransitEmpire.Simulation
         public const string Decisions = "decisions";
         public const string Landmarks = "landmarks";
         public const string Regions = "regions";
+        public const string Rushes = "rushes";
+        public const string Opportunities = "opportunities";
+        public const string MaxStars = "maxStars";
+        /// <summary>Rare and legendary cities owned.</summary>
+        public const string Finds = "finds";
+        public const string Legendary = "legendary";
+        /// <summary>Best daily timetable streak.</summary>
+        public const string Streak = "streak";
+        /// <summary>Cities found by the survey office.</summary>
+        public const string Surveyed = "surveyed";
     }
 }

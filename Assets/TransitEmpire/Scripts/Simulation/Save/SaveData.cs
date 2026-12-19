@@ -66,6 +66,20 @@ namespace TransitEmpire.Simulation
         public double rewardsEarned;
         public List<float> incomeHistory = new List<float>();
         public List<float> passengerHistory = new List<float>();
+        // Momentum (all optional: older saves load with defaults).
+        /// <summary>Boost-free smoothed income per second (−1 in saves from before it existed).</summary>
+        public double steadyIncome = -1;
+        public float rushRemaining;
+        public float rushCooldown;
+        public int rushCalled;
+        public int opportunitiesCollected;
+        public int opportunitiesMissed;
+        /// <summary>Local calendar day ("yyyy-MM-dd") of the last daily timetable reward.</summary>
+        public string dailyLast;
+        public int dailyStreak;
+        public int dailyBest;
+        public bool autoScout;
+        public int autoScoutFound;
     }
 
     [Serializable]

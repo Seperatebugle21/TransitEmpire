@@ -17,6 +17,7 @@ namespace TransitEmpire.Verify
         public static void Run(string only = null)
         {
             if (only == "cutscenes") { Cutscenes(); return; }
+            if (only == "icon") { AppIcon(); return; }
             if (only == "trains") { TrainSheet(); return; }
             if (only == "figures") { FigureSheet(); return; }
             if (only == "stations") { StationSheet(); Dioramas(TestData.Load()); return; }
@@ -46,6 +47,25 @@ namespace TransitEmpire.Verify
             TrainSheet();
             StationSheet();
             FigureSheet();
+            AppIcon();
+        }
+
+        /// <summary>The app icon at full size, plus a strip of the sizes a phone shows it at.</summary>
+        private static void AppIcon()
+        {
+            var sw = Stopwatch.StartNew();
+            Image full = AppIconArt.Render(1024);
+            PngWriter.Save(full, Path.Combine(OutDir, "app_icon.png"));
+            int[] sizes = { 180, 120, 87, 60, 40 };
+            var strip = new Image(180 * sizes.Length + 20 * (sizes.Length + 1), 220, Rgba.Hex("#202428"));
+            int x = 20;
+            foreach (int size in sizes)
+            {
+                strip.Draw(AppIconArt.Render(size), x, 20);
+                x += 180 + 20;
+            }
+            PngWriter.Save(strip, Path.Combine(OutDir, "app_icon_sizes.png"));
+            Console.WriteLine($"app icon: {sw.ElapsedMilliseconds} ms");
         }
 
         /// <summary>Every traveller variant: eight walk frames then four idle frames, on a dusk background.</summary>

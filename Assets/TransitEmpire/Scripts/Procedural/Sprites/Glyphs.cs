@@ -19,7 +19,7 @@ namespace TransitEmpire.Procedural
             "vip", "explore", "lock", "chart", "wrench", "sun", "fog", "wheat", "briefcase", "spark",
             "festival", "megaphone", "hall", "gate", "lounge", "speed", "carriage", "schedule", "seat",
             "signal", "flag", "crown", "info", "music", "sound", "check", "globe", "warning", "station",
-            "book", "binoculars", "textsize", "vibrate", "play", "camera", "eye",
+            "book", "binoculars", "textsize", "vibrate", "play", "camera", "eye", "star", "bolt", "gift", "auto",
         };
 
         private struct Ctx
@@ -93,9 +93,44 @@ namespace TransitEmpire.Procedural
                 case "play": Poly(c, -0.42f, -0.62f, -0.42f, 0.62f, 0.62f, 0f); break;
                 case "camera": Camera(c); break;
                 case "eye": Eye(c); break;
+                case "star": Star(c); break;
+                case "bolt": Poly(c, 0.18f, 0.82f, -0.5f, -0.08f, -0.04f, -0.08f, -0.2f, -0.82f, 0.5f, 0.12f, 0.04f, 0.12f); break;
+                case "gift": Gift(c); break;
+                case "auto": Auto(c); break;
                 default: c.P.Ring(cx, cy, c.S(0.7f), c.S(0.14f), color); break;
             }
             painter.Mode = saved;
+        }
+
+        private static void Star(Ctx c)
+        {
+            var xy = new float[20];
+            for (int i = 0; i < 10; i++)
+            {
+                float a = MathUtil.Pi * 0.5f + i * MathUtil.Pi / 5f;
+                float r = (i & 1) == 0 ? 0.82f : 0.36f;
+                xy[i * 2] = MathUtil.Cos(a) * r;
+                xy[i * 2 + 1] = MathUtil.Sin(a) * r - 0.04f;
+            }
+            Poly(c, xy);
+        }
+
+        private static void Gift(Ctx c)
+        {
+            Rect(c, -0.62f, -0.7f, 0.62f, 0.18f, 0.08f);
+            Rect(c, -0.72f, 0.12f, 0.72f, 0.42f, 0.08f);
+            Erase(c, () => { Rect(c, -0.09f, -0.72f, 0.09f, 0.44f); Rect(c, -0.74f, 0.06f, 0.74f, 0.13f); });
+            Ring(c, -0.24f, 0.6f, 0.17f, 0.1f);
+            Ring(c, 0.24f, 0.6f, 0.17f, 0.1f);
+        }
+
+        private static void Auto(Ctx c)
+        {
+            // A compass rose turning by itself: the survey office.
+            Ring(c, 0f, 0f, 0.62f, 0.12f);
+            Poly(c, 0f, 0.5f, 0.14f, 0f, 0f, -0.5f, -0.14f, 0f);
+            c.P.Arc(c.X(0f), c.Y(0f), c.S(0.86f), c.S(0.1f), 0.3f, 1.4f, c.Color, true);
+            Poly(c, 0.62f, 0.66f, 0.38f, 0.92f, 0.3f, 0.56f);
         }
 
         // ------------------------------------------------------------------ helpers

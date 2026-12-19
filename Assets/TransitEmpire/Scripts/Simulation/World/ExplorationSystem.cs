@@ -69,7 +69,33 @@ namespace TransitEmpire.Simulation
 
         // ------------------------------------------------------------------ costs & status
 
-        public double NextCityCost => Pricing.ExplorationCost(_data.Balance.exploration, _network.Stations.Count + 1);
+        public double NextCityCost => Ceiling(Pricing.ExplorationCost(_data.Balance.exploration, _network.Stations.Count + 1), Pace.cityCeilingSeconds);
+
+        /// <summary>
+        /// Steady income per second the price ceilings are measured against (0 = no ceiling). Set by
+        /// the simulation every step: a price never asks for more than a few minutes of earning.
+        /// </summary>
+        public double CeilingRate { get; set; }
+
+        private MomentumConfig Pace => _data.Balance.momentum;
+
+        /// <summary>
+        /// Softens a price that would ask for more than the configured seconds of steady income:
+        /// cap · (price / cap)^softness. A railway that earns well pays close to the cap (the next goal
+        /// stays minutes away), one that skimped on upgrades still pays more, and more income always
+        /// means a shorter wait, so improving the network keeps paying off.
+        /// </summary>
+        public double Ceiling(double price, float seconds)
+        {
+            if (CeilingRate <= 0 || seconds <= 0 || _network.Stations.Count < Pace.ceilingFromStations) return price;
+            double cap = CeilingRate * seconds;
+            if (cap <= 0 || cap >= price) return price;
+            double soft = cap * Math.Pow(price / cap, Math.Max(0f, Math.Min(1f, Pace.ceilingSoftness)));
+            return Math.Min(price, Pricing.RoundNicely(soft));
+        }
+
+        /// <summary>The price a city would have without the ceiling (for the "saved" readout).</summary>
+        public double NextCityListPrice => Pricing.ExplorationCost(_data.Balance.exploration, _network.Stations.Count + 1);
 
         /// <summary>The next continent that can be opened, or -1 when all are open.</summary>
         public int NextLockedContinent
@@ -107,7 +133,7 @@ namespace TransitEmpire.Simulation
             int early = Math.Min(Math.Max(0, regionId - 1), Math.Max(0, Atlas.lateRegionFrom - 1));
             int late = Math.Max(0, regionId - Math.Max(1, Atlas.lateRegionFrom));
             double fixedPrice = Atlas.baseCost * Math.Pow(Atlas.costGrowth, early) * Math.Pow(Atlas.lateCostGrowth, late);
-            return Pricing.RoundNicely(Math.Max(fixedPrice, NextCityCost * Atlas.cityCostFactor));
+            return Ceiling(Pricing.RoundNicely(Math.Max(fixedPrice, NextCityCost * Atlas.cityCostFactor)), Pace.regionCeilingSeconds);
         }
 
         /// <summary>Every continent of every opened country has been reached.</summary>
@@ -175,7 +201,7 @@ namespace TransitEmpire.Simulation
                 int early = Math.Min(regionId, Math.Max(0, Atlas.lateRegionFrom - 1));
                 cost *= Math.Pow(Atlas.continentCostPerRegion, early) * Math.Pow(Atlas.lateContinentCostPerRegion, regionId - early);
             }
-            return Pricing.RoundNicely(cost);
+            return Ceiling(Pricing.RoundNicely(cost), Pace.continentCeilingSeconds);
         }
 
         public bool HasRemainingSites()

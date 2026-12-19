@@ -21,6 +21,8 @@ namespace TransitEmpire.Game
         public const int Selection = 29;
         public const int Stations = 30;
         public const int Labels = 40;
+        /// <summary>The beacon over a station holding an opportunity.</summary>
+        public const int Opportunity = 45;
         public const int Fog = 60;
         public const int ContinentLabels = 62;
         public const int Clouds = 70;

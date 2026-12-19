@@ -78,6 +78,35 @@ namespace TransitEmpire.Simulation
         public event Action<AchievementDefinition> AchievementUnlocked;
         public event Action<ResearchDefinition> ResearchCompleted;
         public event Action<PendingDecision> DecisionPosed;
+        /// <summary>A city found by the survey office on its own (no cinematic: the map just grows).</summary>
+        public event Action<DiscoveryResult> AutoScouted;
+        /// <summary>A station earned a star (station, stars now).</summary>
+        public event Action<Station, int> StationStarred;
+
+        // ------------------------------------------------------------------ momentum
+
+        /// <summary>The player's rush-hour lever.</summary>
+        public RushHour Rush { get; }
+        /// <summary>Short-lived surprises worth tapping.</summary>
+        public OpportunitySystem Opportunities { get; }
+        /// <summary>Stars stations earn as they are improved.</summary>
+        public StationStars Stars { get; }
+        /// <summary>What is special about each city.</summary>
+        public CityFinds Finds { get; }
+        /// <summary>The daily reward week.</summary>
+        public DailyTimetable Daily { get; }
+        /// <summary>Income without rush-hour or tourist-wave boosts (what price ceilings follow).</summary>
+        public RollingRate BaseIncome { get; } = new RollingRate(60);
+        /// <summary>Smoothed boost-free income per second.</summary>
+        public double SteadyIncome { get; private set; }
+        /// <summary>The survey office: discovers cities on its own whenever one is affordable.</summary>
+        public bool AutoScout { get; set; }
+        /// <summary>Set false by the presentation while it must not change the network (cinematics).</summary>
+        public bool AutoScoutAllowed { get; set; } = true;
+        public bool AutoScoutUnlocked => Network.Stations.Count >= Data.Balance.momentum.autoScoutFromStations;
+        public int AutoScoutFound { get; private set; }
+        private float _autoTimer;
+        private float _fareBoost = 1f;
 
         private GameSimulation(GameData data, int seed, int sessionSalt, ICollection<int> legacyRegions = null, ICollection<int> openedRegions = null)
         {
@@ -107,6 +136,11 @@ namespace TransitEmpire.Simulation
             Story = new StorySystem(data);
             TrainClasses = new TrainCatalog(World, seed);
             Logbook = new Logbook();
+            Rush = new RushHour(data.Balance.momentum);
+            Opportunities = new OpportunitySystem(data.Balance.momentum);
+            Stars = new StationStars(data);
+            Finds = new CityFinds(seed);
+            Daily = new DailyTimetable(data.Balance.momentum);
             Trains.LineFactor = (stat, route) => Works.LineFactor(stat, Network.Stations[route.A], Network.Stations[route.B]);
             Trains.StationFactor = (stat, station) => Works.StationFactor(stat, station);
             Modifiers.AddSource(Works);
@@ -115,6 +149,10 @@ namespace TransitEmpire.Simulation
             Modifiers.AddSource(Research);
             Modifiers.AddSource(Legacy);
             Modifiers.AddSource(Logbook);
+            Modifiers.AddSource(Rush);
+            Modifiers.AddSource(Opportunities);
+            Modifiers.AddSource(Stars);
+            Modifiers.AddSource(Finds);
             _rng = new Rng(MathUtil.Hash(seed, sessionSalt));
             Trains.Arrived += OnTrainArrived;
             Research.Completed += r =>
@@ -207,6 +245,10 @@ namespace TransitEmpire.Simulation
             // Offline earnings: a fraction of the recent income rate, capped. Only real elapsed time
             // counts: a clock set backwards or a reopen within a minute pays nothing.
             sim.Income.Prime(save.averageIncomePerSecond);
+            double steady = save.steadyIncome >= 0 ? save.steadyIncome : save.averageIncomePerSecond;
+            sim.BaseIncome.Prime(steady);
+            sim.SteadyIncome = Math.Max(0, steady);
+            sim.Exploration.CeilingRate = sim.SteadyIncome;
             DateTime saved = ParseUtc(save.savedUtc, nowUtc);
             offline = sim.GrantOfflineEarnings((nowUtc - saved).TotalSeconds, save.averageIncomePerSecond);
 
@@ -227,6 +269,11 @@ namespace TransitEmpire.Simulation
             sim.Trains.EnsureTrainCounts();
             sim.Story.Load(save.storyTold, sim);
             sim.Logbook.Load(save.spottedTrains, save.spottedStations);
+            sim.Rush.Load(save.rushRemaining, save.rushCooldown, save.rushCalled);
+            sim.Opportunities.Load(save.opportunitiesCollected, save.opportunitiesMissed);
+            sim.Daily.Load(save.dailyLast, save.dailyStreak, save.dailyBest);
+            sim.AutoScout = save.autoScout;
+            sim.AutoScoutFound = save.autoScoutFound;
             sim.InitProgression();
             return sim;
         }
@@ -265,6 +312,17 @@ namespace TransitEmpire.Simulation
                 rewardsEarned = RewardsEarned,
                 incomeHistory = new List<float>(IncomeHistory),
                 passengerHistory = new List<float>(PassengerHistory),
+                steadyIncome = SteadyIncome,
+                rushRemaining = Rush.Remaining,
+                rushCooldown = Rush.Cooldown,
+                rushCalled = Rush.Called,
+                opportunitiesCollected = Opportunities.Collected,
+                opportunitiesMissed = Opportunities.Missed,
+                dailyLast = Daily.LastClaim,
+                dailyStreak = Daily.Streak,
+                dailyBest = Daily.BestStreak,
+                autoScout = AutoScout,
+                autoScoutFound = AutoScoutFound,
                 stats = new SavedStats
                 {
                     passengersDelivered = Trains.Delivered,
@@ -362,9 +420,13 @@ namespace TransitEmpire.Simulation
             PlayTime += dt;
             Clock.Advance(dt);
             Events.Tick(dt, Network, _rng);
+            Rush.Tick(dt);
+            Opportunities.Tick(dt, this, _rng);
+            _fareBoost = Rush.FareFactor * Opportunities.FareFactor;
             Passengers.Tick(dt, _rng);
             Trains.Tick(dt);
             Income.Advance(dt);
+            BaseIncome.Advance(dt);
             FreightIncome.Advance(dt);
             foreach (Station s in Network.Stations)
             {
@@ -396,6 +458,116 @@ namespace TransitEmpire.Simulation
             TickCommerce(dt);
             double rate = Income.PerSecond;
             if (PlayTime > 60f && rate > BestIncomePerSecond) BestIncomePerSecond = rate;
+            TickPace(dt);
+        }
+
+        private void TickPace(float dt)
+        {
+            MomentumConfig cfg = Data.Balance.momentum;
+            double baseRate = BaseIncome.PerSecond;
+            double k = 1.0 - Math.Exp(-dt / Math.Max(1f, cfg.steadyIncomeSmoothing));
+            SteadyIncome += (baseRate - SteadyIncome) * k;
+            if (double.IsNaN(SteadyIncome) || SteadyIncome < 0) SteadyIncome = 0;
+            Exploration.CeilingRate = SteadyIncome;
+
+            _autoTimer += dt;
+            if (_autoTimer < 1f) return;
+            _autoTimer = 0f;
+            if (!AutoScout || !AutoScoutAllowed || !AutoScoutUnlocked || CanExplore() != ExploreBlocker.None) return;
+            if (TryExplore(out DiscoveryResult found))
+            {
+                AutoScoutFound++;
+                AutoScouted?.Invoke(found);
+            }
+        }
+
+        /// <summary>Calls a rush hour if the crews are ready.</summary>
+        public bool TryCallRush() => Network.Stations.Count >= 2 && Rush.Trigger();
+
+        /// <summary>Claims the opportunity on screen and pays it out.</summary>
+        public bool TryCollectOpportunity(out OpportunityReward reward)
+        {
+            reward = default;
+            if (!Opportunities.Take(out Opportunity o, _rng)) return false;
+            reward.Kind = o.Kind;
+            reward.StationId = o.StationId;
+            double city = NextExplorationCost;
+            switch (o.Kind)
+            {
+                case OpportunityKind.Investor:
+                    reward.Money = Math.Max(SteadyIncome * _rng.Range(240f, 360f), city * 0.6);
+                    break;
+                case OpportunityKind.TouristWave:
+                    Opportunities.StartFrenzy();
+                    reward.FrenzySeconds = Data.Balance.momentum.frenzySeconds;
+                    break;
+                case OpportunityKind.FreeCity:
+                    if (TryExploreFree(out DiscoveryResult found))
+                    {
+                        reward.FreeCity = true;
+                        reward.Discovery = found;
+                    }
+                    else
+                    {
+                        reward.Kind = OpportunityKind.Luggage;
+                        reward.Money = Math.Max(SteadyIncome * _rng.Range(60f, 120f), city * 0.12);
+                    }
+                    break;
+                case OpportunityKind.Inventor:
+                    reward.Research = Math.Round(Math.Max(5f, Research.LastRate * 120f));
+                    Research.AddPoints(reward.Research);
+                    break;
+                case OpportunityKind.SpareCrew:
+                    Rush.Recharge();
+                    break;
+                default:
+                    reward.Money = Math.Max(SteadyIncome * _rng.Range(60f, 120f), city * 0.12);
+                    break;
+            }
+            if (reward.Money > 0)
+            {
+                reward.Money = Pricing.RoundNicely(reward.Money);
+                GrantReward(reward.Money);
+            }
+            return true;
+        }
+
+        /// <summary>Discovers a city without paying for it (a scout's tip).</summary>
+        public bool TryExploreFree(out DiscoveryResult result)
+        {
+            result = default;
+            if (!Exploration.HasRemainingSites()) return false;
+            if (!Exploration.TryDiscover(Seed, out result)) return false;
+            result.Cost = 0;
+            AfterNetworkChange();
+            Contracts.OnDiscovery(this);
+            CityDiscovered?.Invoke(result);
+            return true;
+        }
+
+        public DailyReward DailyPreview(DateTime localToday) =>
+            Daily.Preview(localToday, SteadyIncome, NextExplorationCost, Research.LastRate);
+
+        /// <summary>Claims today's timetable reward (once per local calendar day).</summary>
+        public bool TryClaimDaily(DateTime localToday, out DailyReward reward)
+        {
+            reward = default;
+            if (Network.Stations.Count < 2 || !Daily.CanClaim(localToday)) return false;
+            reward = DailyPreview(localToday);
+            Daily.MarkClaimed(localToday, reward.Streak);
+            if (reward.Money > 0) GrantReward(reward.Money);
+            if (reward.Research > 0) Research.AddPoints(reward.Research);
+            if (reward.Rush) Rush.Recharge();
+            return true;
+        }
+
+        /// <summary>Seconds until the next city is affordable at the steady income (0 if now, −1 if never).</summary>
+        public double SecondsToNextCity()
+        {
+            double missing = NextExplorationCost - Money;
+            if (missing <= 0) return 0;
+            double rate = Math.Max(Income.PerSecond, SteadyIncome);
+            return rate > 0 ? missing / rate : -1;
         }
 
         /// <summary>Simulates a stretch of time quickly (used by tests and balancing tools).</summary>
@@ -419,6 +591,7 @@ namespace TransitEmpire.Simulation
             }
             double total = arrival.Revenue + arrival.FreightRevenue;
             FaresEarned += arrival.Revenue;
+            if (total > 0) BaseIncome.Add(arrival.Revenue / Math.Max(1f, _fareBoost) + arrival.FreightRevenue);
             if (total > 0) AddMoney(total);
             if (arrival.Delivered > 0) Research.OnDelivered(arrival.Delivered, Modifiers);
             CheckCityLevel(arrival.StationId);
@@ -535,6 +708,7 @@ namespace TransitEmpire.Simulation
                 double pay = _commerceBuffer;
                 _commerceBuffer = 0;
                 CommerceEarned += pay;
+                BaseIncome.Add(pay);
                 AddMoney(pay);
             }
         }
@@ -631,6 +805,18 @@ namespace TransitEmpire.Simulation
                 case Metrics.Upgrades: return UpgradesBought;
                 case Metrics.Legacy: return Legacy.Points;
                 case Metrics.Decisions: return Decisions.Answered;
+                case Metrics.Rushes: return Rush.Called;
+                case Metrics.Opportunities: return Opportunities.Collected;
+                case Metrics.MaxStars:
+                {
+                    int best = 0;
+                    foreach (Station s in Network.Stations) best = Math.Max(best, Stars.Stars(s));
+                    return best;
+                }
+                case Metrics.Finds: return Finds.Count(this, FindRarity.Rare) + Finds.Count(this, FindRarity.Legendary);
+                case Metrics.Legendary: return Finds.Count(this, FindRarity.Legendary);
+                case Metrics.Streak: return Daily.BestStreak;
+                case Metrics.Surveyed: return AutoScoutFound;
                 case Metrics.Landmarks:
                 {
                     int n = 0;
@@ -902,8 +1088,14 @@ namespace TransitEmpire.Simulation
             if (Upgrades.IsMaxed(def, station)) return false;
             double cost = Upgrades.GetCost(def, station);
             if (!TrySpend(cost)) return false;
+            int starsBefore = station != null ? Stars.Stars(station) : 0;
             Upgrades.SetLevel(def, station, Upgrades.GetLevel(def, station) + 1);
             Trains.EnsureTrainCounts();
+            if (station != null)
+            {
+                int starsAfter = Stars.Stars(station);
+                if (starsAfter > starsBefore) StationStarred?.Invoke(station, starsAfter);
+            }
             UpgradesBought++;
             UpgradePurchased?.Invoke(upgradeId, station != null ? station.Id : -1);
             Contracts.OnUpgrade(this);

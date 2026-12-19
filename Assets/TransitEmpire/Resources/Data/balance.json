@@ -310,5 +310,42 @@
     "lateCostGrowth": 2.3,
     "lateStationsPerRegion": 14,
     "lateContinentCostPerRegion": 1.45
+  },
+  "momentum": {
+    "cityCeilingSeconds": 150,
+    "ceilingFromStations": 6,
+    "ceilingSoftness": 0.25,
+    "continentCeilingSeconds": 540,
+    "regionCeilingSeconds": 1500,
+    "steadyIncomeSmoothing": 45,
+    "rushSeconds": 40,
+    "rushCooldown": 180,
+    "rushFare": 2.0,
+    "rushSpeed": 1.5,
+    "opportunityFirst": 25,
+    "opportunityMin": 45,
+    "opportunityMax": 105,
+    "opportunityLifetime": 15,
+    "frenzySeconds": 30,
+    "frenzyFare": 3.0,
+    "starThresholds": [
+      10,
+      25,
+      45,
+      70,
+      100,
+      140
+    ],
+    "farePerStar": 0.5,
+    "dailyMinutes": [
+      5,
+      8,
+      12,
+      16,
+      20,
+      25,
+      40
+    ],
+    "autoScoutFromStations": 12
   }
 }

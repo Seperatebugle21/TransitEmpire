@@ -58,6 +58,7 @@ namespace TransitEmpire.EditorTools
         {
             var log = new List<string>();
             ConfigurePlayer(log);
+            ConfigureIcon(log);
             if (changeInput) ConfigureInput(log);
             else log.Add("Input: left unchanged (batch build)");
             ImportTmpEssentials(log);
@@ -98,6 +99,71 @@ namespace TransitEmpire.EditorTools
             PlayerSettings.SplashScreen.backgroundColor = new Color(0.02f, 0.035f, 0.06f);
             if (string.IsNullOrEmpty(PlayerSettings.bundleVersion) || PlayerSettings.bundleVersion == "0.1") PlayerSettings.bundleVersion = "0.1.0";
             log.Add("Player settings: landscape, iOS 15+, IL2CPP, bundle id com.transitempire.game");
+        }
+
+        private const string IconPath = Root + "/Art/AppIcon.png";
+
+        /// <summary>
+        /// The app icon (drawn by AppIconArt, saved by the verify tool's "previews icon"): imported
+        /// opaque and uncompressed, set as the default icon and filled into every iOS and desktop slot.
+        /// </summary>
+        private static void ConfigureIcon(List<string> log)
+        {
+            if (!File.Exists(IconPath)) { log.Add("Icon: " + IconPath + " not found"); return; }
+            AssetDatabase.ImportAsset(IconPath, ImportAssetOptions.ForceSynchronousImport);
+            if (AssetImporter.GetAtPath(IconPath) is TextureImporter importer)
+            {
+                bool changed = importer.mipmapEnabled || importer.alphaSource != TextureImporterAlphaSource.None
+                    || importer.textureCompression != TextureImporterCompression.Uncompressed || importer.maxTextureSize < 1024
+                    || importer.textureType != TextureImporterType.Default;
+                if (changed)
+                {
+                    importer.textureType = TextureImporterType.Default;
+                    importer.mipmapEnabled = false;
+                    importer.alphaSource = TextureImporterAlphaSource.None;
+                    importer.textureCompression = TextureImporterCompression.Uncompressed;
+                    importer.maxTextureSize = 1024;
+                    importer.SaveAndReimport();
+                }
+            }
+            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>(IconPath);
+            if (icon == null) { log.Add("Icon: could not load " + IconPath); return; }
+#if UNITY_2023_1_OR_NEWER
+            PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
+            var targets = new[] { UnityEditor.Build.NamedBuildTarget.iOS, UnityEditor.Build.NamedBuildTarget.Standalone };
+#else
+            PlayerSettings.SetIconsForTargetGroup(BuildTargetGroup.Unknown, new[] { icon }, IconKind.Any);
+            var targets = new[] { BuildTargetGroup.iOS, BuildTargetGroup.Standalone };
+#endif
+            int slots = 0;
+            foreach (var target in targets)
+            {
+                foreach (IconKind kind in new[] { IconKind.Any, IconKind.Application, IconKind.Settings, IconKind.Notification, IconKind.Spotlight, IconKind.Store })
+                {
+                    try
+                    {
+#if UNITY_2023_1_OR_NEWER
+                        int[] sizes = PlayerSettings.GetIconSizes(target, kind);
+#else
+                        int[] sizes = PlayerSettings.GetIconSizesForTargetGroup(target, kind);
+#endif
+                        if (sizes == null || sizes.Length == 0) continue;
+                        var icons = new Texture2D[sizes.Length];
+                        for (int i = 0; i < icons.Length; i++) icons[i] = icon;
+#if UNITY_2023_1_OR_NEWER
+                        PlayerSettings.SetIcons(target, icons, kind);
+#else
+                        PlayerSettings.SetIconsForTargetGroup(target, icons, kind);
+#endif
+                        slots += sizes.Length;
+                    }
+                    catch (Exception e)
+                    {
+                        Debug.LogWarning($"[TransitEmpire] Icon slot {target}/{kind}: {e.Message}");
+                    }
+                }
+            }
+            log.Add($"Icon: {IconPath} set as default and in {slots} platform slots");
         }
 
         private static void ConfigureInput(List<string> log)

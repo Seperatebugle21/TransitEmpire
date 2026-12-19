@@ -47,6 +47,7 @@ namespace TransitEmpire.Game
         public RectTransform CardRect => _card;
         public RectTransform ClockRect { get; private set; }
 
+        public MomentumHud Momentum { get; private set; }
         public StationPanel StationPanel { get; private set; }
         public NetworkPanel NetworkPanel { get; private set; }
         public SettingsPanel SettingsPanel { get; private set; }
@@ -74,6 +75,8 @@ namespace TransitEmpire.Game
             BuildTopRight();
             BuildExplore();
             BuildCard();
+            Momentum = gameObject.AddComponent<MomentumHud>();
+            Momentum.Build(_root);
             StationPanel = StationPanel.Create(transform);
             NetworkPanel = NetworkPanel.Create(transform);
             SettingsPanel = SettingsPanel.Create(transform);
@@ -282,7 +285,15 @@ namespace TransitEmpire.Game
             double cost = sim.NextExplorationCost;
             ExploreBlocker blocker = sim.CanExplore();
             _explore.Interactable = blocker == ExploreBlocker.None && views.CanAct;
-            _exploreCost.text = blocker == ExploreBlocker.NoSitesLeft ? "Continent fully explored" : NumberFormat.Money(cost);
+            string costText = NumberFormat.Money(cost);
+            if (blocker == ExploreBlocker.NotEnoughMoney)
+            {
+                // How long until it is affordable: the next goal should always feel close.
+                double wait = sim.SecondsToNextCity();
+                if (wait > 0) costText += $"<size=75%><color=#3B3226>   in {NumberFormat.Duration((float)wait)}</color></size>";
+            }
+            else if (blocker == ExploreBlocker.None && sim.AutoScout && sim.AutoScoutUnlocked) costText += "<size=75%><color=#3B3226>   survey office on</color></size>";
+            _exploreCost.text = blocker == ExploreBlocker.NoSitesLeft ? "Continent fully explored" : costText;
             _exploreProgress.fillAmount = blocker == ExploreBlocker.NoSitesLeft ? 1f : Mathf.Clamp01((float)(sim.Money / cost));
             _exploreProgress.transform.parent.gameObject.SetActive(blocker == ExploreBlocker.NotEnoughMoney);
 
@@ -310,7 +321,8 @@ namespace TransitEmpire.Game
 
         private void SlowUpdate(GameSimulation sim, ViewDirector views)
         {
-            _income.text = "+" + NumberFormat.MoneyShort(sim.Income.PerMinute) + " / min";
+            float boost = sim.Rush.FareFactor * sim.Opportunities.FareFactor;
+            _income.text = "+" + NumberFormat.MoneyShort(sim.Income.PerMinute) + " / min" + (boost > 1.01f ? $"  <color=#E3B66C>×{boost:0.#}</color>" : "");
             _clock.text = sim.Clock.Label;
             bool day = sim.Clock.Daylight > 0.5f;
             _clockIcon.sprite = Game.Sprites.Icon(day ? "sun" : "fog");

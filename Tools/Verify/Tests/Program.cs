@@ -33,6 +33,7 @@ namespace TransitEmpire.Verify
             AtlasTests.Register(tests);
             OfflineTests.Register(tests);
             ContentTests.Register(tests);
+            MomentumTests.Register(tests);
             if (!string.IsNullOrEmpty(filter)) tests.RemoveAll(t => t.Item1.IndexOf(filter, StringComparison.OrdinalIgnoreCase) < 0);
             int failed = 0;
             foreach ((string name, Action test) in tests)

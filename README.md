@@ -1,5 +1,7 @@
 # Transit Empire
 
+<img src="Docs/Previews/app_icon.png" width="128" align="right" alt="App icon">
+
 A quiet, melancholic railway tycoon for iPhone (and Windows), made in Unity 6 with URP 2D.
 You start with one lonely station at the edge of an unknown continent. Each "Explore New City"
 reveals a hidden city, which joins your network by a line to its nearest station. Trains run
@@ -22,13 +24,23 @@ on their own, passengers pay when they arrive, and the map slowly comes out of t
 
 | Area | State |
 | --- | --- |
-| Simulation (world generation, cities, passengers, trains, economy, events, upgrades, research, contracts, achievements, decisions, landmarks, freight, lines, legacy, statistics, story, train classes, station types, logbook, national works, offline earnings, saves) | Implemented, engine-free, covered by 47 headless tests (including old-save compatibility for the atlas and the offline-earnings timing) |
+| Simulation (world generation, cities, passengers, trains, economy, events, upgrades, research, contracts, achievements, decisions, landmarks, freight, lines, legacy, statistics, story, train classes, station types, logbook, national works, offline earnings, saves) | Implemented, engine-free, covered by 55 headless tests (including old-save compatibility for the atlas and the offline-earnings timing) |
 | Procedural art and audio (terrain, towns up close, fog, sprites, dioramas, station buildings, train classes, travellers, story scenes, icons, SFX, generative music) | Implemented, rendered and inspected headlessly (see `Docs/Previews`) |
 | Unity layer (map, station view, UI, input, audio playback, boot) | Implemented; compiles in Unity 6000.0.40f1 and builds for iOS in CI without errors or warnings. It has **not yet been played in the Editor or on a device**. Expect some layout and tuning work after the first run. |
 | Editor setup and build menu | Runs in CI (batch mode) before every iOS build. Not yet tried interactively. |
 | GitHub Actions IPA workflow | Working: produces `TransitEmpire-unsigned.ipa` (about 38 MB) with Xcode 16.4. |
 
 ## Features
+
+**Pace and play.** The railway never makes you wait long for the next thing to do:
+
+- **Prices follow your income.** A new city never asks for much more than 2½ minutes of steady income, an expedition for about 9 minutes and a voyage abroad for about 25. Above that the price is softened, not erased (`cap × (list / cap)^0.25`), so a well-run railway still expands faster than a neglected one. The Explore button shows how long until the next city is affordable.
+- **Rush hour**: your own lever. Tap it and every fare doubles and trains run 50% faster for 40 seconds, then the crews rest for three minutes.
+- **Opportunities**: every minute or so something worth tapping turns up at one of your stations for 15 seconds, marked by a beacon on the map and a card on screen: lost luggage (a small sum), an investor (a large one), a tourist wave (all fares ×3 for 30 s, which stacks with rush hour), a scout's tip (a free city), an inventor's notes (research) or a spare crew (rush hour ready again).
+- **Stars**: each station earns up to six stars as you buy upgrades there (at 10, 25, 45, 70, 100 and 140 levels). Each star multiplies its fares by 1.5.
+- **Finds**: some sites hold something special (a market town, a silver mine, a royal residence, a gold rush...), fixed by the world seed. About one city in six is notable, one in fourteen rare and one in fifty legendary, with fares ×1.3, ×1.75 or ×3 there. The reveal says so with a banner, and legendary finds with confetti.
+- **The survey office**: from twelve stations on, the **Auto** switch beside Explore discovers a city by itself whenever one is affordable, without the cinematic. Expeditions and voyages stay your call.
+- **The daily timetable**: a reward for each day you come back, growing through a seven-day week (minutes of income, research, a ready rush hour). Missing a day starts the week over; nothing is taken away.
 
 - **Procedural continents** with fog of war and hidden city sites. Every save has a seed, so a world can be reproduced.
 - **More than 300 fictional city names**, never repeated within a save. Data-driven **city themes** (Industrial, Coastal, Technology, Cultural, Rural, Commercial, Capital, Frontier) change demand, fares, VIP chance and growth, and set the city's skyline in the station view.
@@ -41,7 +53,7 @@ on their own, passengers pay when they arrive, and the map slowly comes out of t
 - **City levels**: every city grows from level 1 to 10 as travellers pass through, gaining demand, concourse room and fares.
 - **Research**: a 21-node tree across five eras (Diesel → Electric → Silver Arrow → Moonline Maglev). It unlocks freight, station shops and hotels, block signalling, cheaper lines, faster research and more (`Resources/Data/research.json`).
 - **Contracts**: three short-term jobs at a time (bring travellers to a city, carry VIPs, earn a sum, grow a city, haul freight...) with money and research rewards. They can be swapped after a cooldown.
-- **Achievements**: 30 milestones with rewards (`Resources/Data/achievements.json`).
+- **Achievements**: 49 milestones with rewards (`Resources/Data/achievements.json`).
 - **Freight**: once researched, every arrival also earns goods revenue. Industry and farms supply, capitals and markets consume.
 - **Station shops and hotels**: passive income from travellers and tourists.
 - **Build your own lines**: connect any two cities on the same continent (up to 900 km) from the station panel.

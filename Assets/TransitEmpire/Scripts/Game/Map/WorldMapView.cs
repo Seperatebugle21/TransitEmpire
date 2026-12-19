@@ -380,6 +380,27 @@ namespace TransitEmpire.Game
             });
         }
 
+        /// <summary>
+        /// A discovery without the cinematic (the survey office): the new line draws itself in and
+        /// the city pops up wherever the camera happens to be.
+        /// </summary>
+        public void QuickDiscovery(DiscoveryResult result)
+        {
+            if (!IsBuilt) return;
+            PrepareDiscovery(result);
+            if (result.NewRegion) OnRegionsChanged();
+            _fog.Refresh(this, _sim.Network.Stations, _sim.Exploration.IsUnlocked, _sim.Exploration.IsRegionUnlocked);
+            _routes.SetRouteVisible(result.RouteId, true);
+            Route route = result.RouteId >= 0 && result.RouteId < _sim.Network.Routes.Count ? _sim.Network.Routes[result.RouteId] : null;
+            bool fromA = route == null || route.A == result.ConnectedToStationId;
+            if (route == null)
+            {
+                _stations.PlayDiscovery(result.StationId);
+                return;
+            }
+            _routes.DrawIn(result.RouteId, fromA, 0.9f, () => _stations.PlayDiscovery(result.StationId));
+        }
+
         public void RefreshFog() => _fog?.Refresh(this, _sim.Network.Stations, _sim.Exploration.IsUnlocked, _sim.Exploration.IsRegionUnlocked, 0.01f);
 
         private void OnDestroy()
