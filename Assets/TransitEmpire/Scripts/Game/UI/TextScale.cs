@@ -18,6 +18,7 @@ namespace TransitEmpire.Game
         public static float Value { get; private set; } = 1f;
 
         private static readonly List<ScaledText> Registered = new List<ScaledText>();
+        private static int _sincePrune;
 
         public static float StepValue(int step) => Steps[Mathf.Clamp(step, 0, Steps.Length - 1)];
 
@@ -65,6 +66,12 @@ namespace TransitEmpire.Game
             s = text.gameObject.AddComponent<ScaledText>();
             s.Text = text;
             s.Base = text.fontSize;
+            // Panels rebuild their texts each time they open: forget the destroyed ones now and then.
+            if (++_sincePrune >= 256)
+            {
+                _sincePrune = 0;
+                Registered.RemoveAll(r => r == null);
+            }
             Registered.Add(s);
             return s;
         }
