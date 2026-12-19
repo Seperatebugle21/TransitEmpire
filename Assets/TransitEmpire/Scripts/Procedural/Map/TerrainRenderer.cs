@@ -13,13 +13,20 @@ namespace TransitEmpire.Procedural
         public int Seed;
         /// <summary>Direction of the main line through town (radians): the station yard and streets follow it.</summary>
         public float Angle;
+        /// <summary>The country's manner of building (0 home … 5): roofs, street plan, canals.</summary>
+        public int Style;
     }
 
-    /// <summary>Per-world shared state for terrain painting (noise fields and river bounds).</summary>
+    /// <summary>
+    /// Per-world shared state for terrain painting (noise fields and a snapshot of the rivers with
+    /// their bounds). Immutable once built, so worker threads can paint with it while the atlas
+    /// grows; build a new context after countries are added to paint their rivers too.
+    /// </summary>
     public sealed class TerrainContext
     {
         public readonly WorldMap Map;
         internal readonly Noise Detail, Grain, Stipple, Warp, Ridges, Light, Fine, Fields;
+        internal readonly River[] Rivers;
         internal readonly float[] RiverBounds; // minX, minY, maxX, maxY per river
 
         public TerrainContext(WorldMap map)
@@ -33,11 +40,12 @@ namespace TransitEmpire.Procedural
             Light = new Noise(MathUtil.Hash(map.Seed, 106));
             Fine = new Noise(MathUtil.Hash(map.Seed, 107));
             Fields = new Noise(MathUtil.Hash(map.Seed, 108));
-            RiverBounds = new float[map.Rivers.Count * 4];
-            for (int r = 0; r < map.Rivers.Count; r++)
+            Rivers = map.Rivers.ToArray();
+            RiverBounds = new float[Rivers.Length * 4];
+            for (int r = 0; r < Rivers.Length; r++)
             {
                 float x0 = float.MaxValue, y0 = float.MaxValue, x1 = float.MinValue, y1 = float.MinValue;
-                foreach (Vec2 p in map.Rivers[r].Points)
+                foreach (Vec2 p in Rivers[r].Points)
                 {
                     x0 = Math.Min(x0, p.x); y0 = Math.Min(y0, p.y);
                     x1 = Math.Max(x1, p.x); y1 = Math.Max(y1, p.y);
@@ -61,11 +69,6 @@ namespace TransitEmpire.Procedural
     public static class TerrainRenderer
     {
         private static readonly Rgba Grade = Rgba.Hex("#CCD9E6");
-        private static readonly Rgba Roof = Rgba.Hex("#2A3138");
-        private static readonly Rgba RoofLit = Rgba.Hex("#56606A");
-        private static readonly Rgba Brick = Rgba.Hex("#4A3A36");
-        private static readonly Rgba Street = Rgba.Hex("#1C2329");
-        private static readonly Rgba Plaza = Rgba.Hex("#3C444A");
         private static readonly Rgba Hedge = Rgba.Hex("#26302C");
 
         /// <summary>Whole map (used by previews and tests).</summary>
@@ -169,7 +172,7 @@ namespace TransitEmpire.Procedural
                     float cdKm = MathUtil.Clamp((e - map.SeaLevel) / Math.Max(grad, 1e-5f), -60f, 60f);
                     float dx = (relief[gi + 1] - relief[gi - 1]) * inv2, dy = (relief[gi + g] - relief[gi - g]) * inv2;
                     Rgba c = Shade(ctx, p, e, cdKm, relief[gi], dx, dy, kmPerPx, x, py, detail);
-                    if (townArr.Length > 0 && cdKm > 0.05f) c = PaintTowns(ctx, c, p, townArr, kmPerPx);
+                    if (townArr.Length > 0 && cdKm > 0.05f) c = TownPainter.Paint(ctx, c, p, townArr, kmPerPx);
                     img.Pixels[py * px + x] = c;
                 }
             });
@@ -328,107 +331,6 @@ namespace TransitEmpire.Procedural
             return Rgba.Lerp(c, f, weight);
         }
 
-        private static readonly Rgba[] RoofTones =
-        {
-            Rgba.Hex("#2B3239"), Rgba.Hex("#323940"), Rgba.Hex("#262C31"), Rgba.Hex("#463B38"), Rgba.Hex("#3A3433"), Rgba.Hex("#3B4A46"),
-        };
-        private static readonly Rgba Ballast = Rgba.Hex("#24272A");
-        private static readonly Rgba RailSteel = Rgba.Hex("#8C9CA6");
-        private static readonly Rgba Park = Rgba.Hex("#33433D");
-
-        /// <summary>
-        /// A city seen from above: a station yard on the main line, streets that bend like an old
-        /// town's, blocks split into lots, gabled roofs lit from the upper left with cast shadows,
-        /// courtyards and the odd park. Density falls off irregularly towards the edge of town.
-        /// </summary>
-        private static Rgba PaintTowns(TerrainContext ctx, Rgba c, Vec2 p, TownSpot[] towns, float kmPerPx)
-        {
-            float close = MathUtil.SmoothStep(0.024f, 0.007f, kmPerPx); // fine features appear close up
-            foreach (TownSpot t in towns)
-            {
-                float radius = TownRadius(t.Level);
-                float d = Vec2.Distance(p, t.Position);
-                if (d > radius) continue;
-                float ca = MathUtil.Cos(t.Angle), sa = MathUtil.Sin(t.Angle);
-                float u = (p.x - t.Position.x) * ca + (p.y - t.Position.y) * sa;
-                float v = -(p.x - t.Position.x) * sa + (p.y - t.Position.y) * ca;
-
-                // Station yard along the main line: fanned tracks, platforms and a long canopy.
-                float yardLen = 0.42f + t.Level * 0.03f;
-                if (Math.Abs(u) < yardLen && Math.Abs(v) < 0.075f)
-                {
-                    float taper = MathUtil.SmoothStep(yardLen, yardLen * 0.6f, Math.Abs(u));
-                    if (Math.Abs(v) > 0.075f * taper + 0.012f) { /* ballast shoulder */ return Rgba.Lerp(c, Ballast, 0.6f); }
-                    Rgba y = Ballast;
-                    float lane = (v / 0.026f) + 0.5f;
-                    float frac = lane - (float)Math.Floor(lane);
-                    if (Math.Abs(frac - 0.32f) < 0.06f || Math.Abs(frac - 0.68f) < 0.06f) y = Rgba.Lerp(Ballast, RailSteel, 0.35f + close * 0.4f);
-                    if (Math.Abs(u) < yardLen * 0.55f && (Math.Abs(v - 0.013f) < 0.006f || Math.Abs(v + 0.039f) < 0.006f)) y = Plaza; // platforms
-                    if (Math.Abs(u) < yardLen * 0.4f && Math.Abs(v + 0.013f) < 0.03f)
-                        y = Rgba.Lerp(Roof, RoofLit, v < -0.013f ? 0.15f : 0.55f); // the train shed roof
-                    return y;
-                }
-
-                float density = MathUtil.SmoothStep(radius, radius * 0.2f,
-                    d + ctx.Fields.Sample(p.x / 1.3f + t.Seed, p.y / 1.3f) * radius * 0.22f);
-                if (density <= 0.01f) continue;
-                // Streets bend gently, like a town that grew rather than was planned.
-                float wu = u + MathUtil.Sin(v * 1.7f + t.Seed) * 0.07f + MathUtil.Sin(v * 5.1f) * 0.012f;
-                float wv = v + MathUtil.Sin(u * 1.3f + t.Seed * 0.7f) * 0.07f;
-                const float bw = 0.19f, bh = 0.26f, street = 0.028f;
-                float bu = wu / bw, bv = wv / bh;
-                int iu = (int)Math.Floor(bu), iv = (int)Math.Floor(bv);
-                float lu = (bu - iu) * bw, lv = (bv - iv) * bh;
-                float streetW = (iu % 4 == 0 || iv % 3 == 0) ? street * 1.7f : street; // avenues
-                if (lu < streetW || lv < street)
-                {
-                    c = Rgba.Lerp(c, Street, Math.Min(1f, density * 1.6f) * (0.28f + close * 0.6f));
-                    continue;
-                }
-                int h = MathUtil.Hash(iu, iv, t.Seed);
-                if ((h & 1023) / 1023f > density * 1.25f) continue; // empty plot at the edge of town
-                float ix = lu - streetW, iy = lv - street, w = bw - streetW, hgt = bh - street;
-                if (((h >> 20) & 15) == 0)
-                {
-                    // A park: lawn and tree crowns.
-                    Rgba park = Rgba.Lerp(c, Park, 0.7f);
-                    float crown = ctx.Stipple.Sample(p.x / 0.03f, p.y / 0.03f);
-                    if (crown > 0.25f) park = park.Scaled(0.72f);
-                    c = park;
-                    continue;
-                }
-                // Lots along the block; each house has its own gap, depth and roof tone.
-                int lots = 2 + ((h >> 4) & 1) + (t.Level > 6 ? 1 : 0);
-                float lotW = w / lots;
-                int lot = Math.Min(lots - 1, (int)(ix / lotW));
-                int hl = MathUtil.Hash(h, lot, 0x4C07);
-                float lx = ix - lot * lotW;
-                float gap = 0.004f + (hl & 7) * 0.0015f;
-                // Perimeter blocks: a row of houses on the front and the back street, courtyards between.
-                float depth = hgt * (0.26f + ((hl >> 3) & 7) / 7f * 0.16f);
-                float back = hgt * (0.24f + ((hl >> 13) & 7) / 7f * 0.14f);
-                bool frontRow = iy < depth, backRow = iy > hgt - back;
-                bool inHouse = lx > gap && lx < lotW - gap && (frontRow || backRow);
-                if (!inHouse)
-                {
-                    // Yards, with the house's shadow falling to the lower right.
-                    bool shadow = lx > gap - 0.01f && lx < lotW - gap + 0.006f && ((iy < depth + 0.01f && iy > 0.004f) || (iy > hgt - back - 0.004f && iy < hgt - back + 0.006f));
-                    Rgba yard = Rgba.Lerp(c, Park, 0.25f);
-                    c = Rgba.Lerp(c, shadow ? yard.Scaled(0.62f) : yard, density);
-                    continue;
-                }
-                Rgba roof = RoofTones[((hl >> 6) & 0x7fffff) % RoofTones.Length];
-                roof = roof.Scaled(0.9f + ((hl >> 10) & 15) / 15f * 0.22f);
-                // Gable: the ridge runs along the lot's depth; the upper-left slope catches the moon.
-                float across = (lx - gap) / Math.Max(0.001f, lotW - 2f * gap);
-                float ridge = Math.Abs(across - 0.5f);
-                Rgba b = across < 0.5f ? Rgba.Lerp(roof, RoofLit, 0.28f) : roof.Scaled(0.82f);
-                if (ridge < 0.04f) b = Rgba.Lerp(b, RoofLit, 0.35f * close);
-                c = Rgba.Lerp(c, b, MathUtil.Clamp01(density * 1.5f) * (0.7f + close * 0.3f));
-            }
-            return c;
-        }
-
         /// <summary>Smooth land colour from moisture and temperature (no hard biome blocks).</summary>
         private static Rgba LandColor(float m, float t, out float forest)
         {
@@ -508,12 +410,12 @@ namespace TransitEmpire.Procedural
             float x1 = x0 + img.Width * kmPerPx, y1 = y0 + img.Height * kmPerPx;
             float pxScale = Math.Max(0.55f, 2.6f / kmPerPx);
             bool close = kmPerPx < 1.2f;
-            for (int r = 0; r < map.Rivers.Count; r++)
+            for (int r = 0; r < ctx.Rivers.Length; r++)
             {
                 const float m = 30f;
                 if (ctx.RiverBounds[r * 4 + 2] < x0 - m || ctx.RiverBounds[r * 4] > x1 + m ||
                     ctx.RiverBounds[r * 4 + 3] < y0 - m || ctx.RiverBounds[r * 4 + 1] > y1 + m) continue;
-                River river = map.Rivers[r];
+                River river = ctx.Rivers[r];
                 pts.Clear();
                 foreach (Vec2 p in river.Points) pts.Add(new Vec2((p.x - x0) / kmPerPx, (p.y - y0) / kmPerPx));
                 RouteGeometry.Chaikin(pts, close ? 4 : 2);

@@ -25,7 +25,7 @@ namespace TransitEmpire.Game
         private GenerativeMusic _musicGen;
         private AmbienceGenerator _ambienceGen;
         private float _musicVolume = 0.6f, _sfxVolume = 0.8f;
-        private float _duck = 1f;
+        private float _duck = 1f, _hush = 1f;
         private float _crowdTarget;
 
         public bool Ready { get; private set; }
@@ -105,6 +105,15 @@ namespace TransitEmpire.Game
             Tweens.To(1f - amount, 1f, duration, d => { _duck = d; ApplyVolumes(); }, Ease.InCubic, owner: this);
         }
 
+        /// <summary>Holds the music and ambience low while a story scene plays (and lets them back up after).</summary>
+        public void Hush(bool on)
+        {
+            Tweens.Kill(_hushOwner);
+            Tweens.To(_hush, on ? 0.45f : 1f, on ? 1.2f : 2.5f, h => { _hush = h; ApplyVolumes(); }, Ease.InOutSine, owner: _hushOwner);
+        }
+
+        private readonly object _hushOwner = new object();
+
         /// <summary>0..1 crowd murmur level, set from how busy the shown station is.</summary>
         public void SetCrowd(float level) => _crowdTarget = Mathf.Clamp01(level);
 
@@ -116,8 +125,8 @@ namespace TransitEmpire.Game
 
         private void ApplyVolumes()
         {
-            if (_music != null) _music.volume = _musicVolume * 0.75f * _duck;
-            if (_ambience != null) _ambience.volume = _musicVolume * 0.5f;
+            if (_music != null) _music.volume = _musicVolume * 0.75f * _duck * _hush;
+            if (_ambience != null) _ambience.volume = _musicVolume * 0.5f * _hush;
         }
 
         private void OnApplicationPause(bool paused)

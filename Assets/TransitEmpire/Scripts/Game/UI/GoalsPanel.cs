@@ -80,8 +80,7 @@ namespace TransitEmpire.Game
             TextMeshProUGUI title = UiFactory.Text("Title", rt, ContractSystem.Describe(sim, c), 26f, FontWeight.SemiBold);
             title.textWrappingMode = TextWrappingModes.Normal;
             title.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(112f, -16f), new Vector2(500f, 70f));
-            title.fontSizeMin = 20f;
-            title.enableAutoSizing = true;
+            TextScale.AutoSize(title, 20f, 26f);
             TextMeshProUGUI reward = UiFactory.Text("Reward", rt, $"Reward  {NumberFormat.MoneyShort(c.Reward)}  ·  +{c.ResearchReward:0} research", 21f, FontWeight.Medium, UiTheme.Accent);
             reward.rectTransform.Place(new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(112f, 50f), new Vector2(370f, 30f));
 
@@ -96,7 +95,7 @@ namespace TransitEmpire.Game
                 else card.Swap.Shake();
             });
             ((RectTransform)card.Swap.transform).Place(new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-10f, 12f), new Vector2(124f, 54f));
-            card.Swap.Label.fontSize = 22f;
+            TextScale.Size(card.Swap.Label, 22f);
             return card;
         }
 
@@ -126,7 +125,7 @@ namespace TransitEmpire.Game
             _legacyText.rectTransform.Place(new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(90f, 54f), new Vector2(300f, 28f));
             _found = UiFactory.Button("Found", rt, "Found new railway", "crown", ButtonStyle.Primary, ConfirmFound);
             ((RectTransform)_found.transform).Place(new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-20f, 18f), new Vector2(260f, 70f));
-            _found.Label.fontSize = 22f;
+            TextScale.Size(_found.Label, 22f);
         }
 
         private void ConfirmFound()

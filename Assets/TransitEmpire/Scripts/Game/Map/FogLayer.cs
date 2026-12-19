@@ -34,24 +34,29 @@ namespace TransitEmpire.Game
             _renderer = new FogRenderer(world, width);
             Texture2D noise = sprites.ToTexture(AtmosphereTextures.MistTile(128, world.Seed), "fog_noise", FilterMode.Bilinear, TextureWrapMode.Repeat);
             _material = MaterialLibrary.CreateMist(noise);
-            if (_material != null)
-            {
-                // Keep the mist's look (≈1000 km swirls drifting slowly) however large the atlas is.
-                float k = _renderer.SpanX / 6400f;
-                _material.SetFloat("_NoiseScale", 6f * k);
-                _material.SetVector("_Drift", new Vector4(0.006f, 0.003f, -0.004f, 0.005f) / k);
-            }
+        }
+
+        /// <summary>What the fog is rendered from, copied on the main thread (the render runs on a worker).</summary>
+        private (List<Vec2> stations, HashSet<int> continents, HashSet<int> regions) Snapshot(IReadOnlyList<Station> stations,
+            Func<int, bool> unlocked, Func<int, bool> regions)
+        {
+            var points = new List<Vec2>(stations.Count);
+            foreach (Station s in stations) points.Add(s.Position);
+            var continents = new HashSet<int>();
+            for (int i = 0; i < _world.Continents.Count; i++) if (unlocked(i)) continents.Add(i);
+            var open = new HashSet<int>();
+            for (int i = 0; i < _world.Regions.Count; i++) if (regions == null ? i == 0 : regions(i)) open.Add(i);
+            return (points, continents, open);
         }
 
         /// <summary>Renders the mask synchronously-in-a-task (used during the loading screen).</summary>
         public IEnumerator Build(IReadOnlyList<Station> stations, Func<int, bool> unlocked, Func<int, bool> regions)
         {
-            byte[] rgba = null;
-            Station[] snapshot = Snapshot(stations);
-            Task task = Task.Run(() => rgba = _renderer.Render(snapshot, unlocked, regions).ToRgba32());
+            var snap = Snapshot(stations, unlocked, regions);
+            Task<(FogImage, byte[])> task = Task.Run(() => Render(snap));
             while (!task.IsCompleted) yield return null;
             if (task.Exception != null) Debug.LogException(task.Exception);
-            else _current = CreateRenderer(rgba, 1f);
+            else _current = CreateRenderer(task.Result.Item1, task.Result.Item2, 1f);
         }
 
         /// <summary>Re-renders the fog in the background and crossfades to it.</summary>
@@ -64,9 +69,8 @@ namespace TransitEmpire.Game
         private IEnumerator RefreshRoutine(MonoBehaviour host, IReadOnlyList<Station> stations, Func<int, bool> unlocked, Func<int, bool> regions, float fade)
         {
             _busy = true;
-            byte[] rgba = null;
-            Station[] snapshot = Snapshot(stations);
-            Task task = Task.Run(() => rgba = _renderer.Render(snapshot, unlocked, regions).ToRgba32());
+            var snap = Snapshot(stations, unlocked, regions);
+            Task<(FogImage, byte[])> task = Task.Run(() => Render(snap));
             while (!task.IsCompleted) yield return null;
             if (task.Exception != null)
             {
@@ -76,7 +80,7 @@ namespace TransitEmpire.Game
             }
 
             SpriteRenderer old = _current;
-            _current = CreateRenderer(rgba, 1f);
+            _current = CreateRenderer(task.Result.Item1, task.Result.Item2, 1f);
             if (old != null)
             {
                 old.sortingOrder = MapSorting.Fog + 1;
@@ -95,21 +99,30 @@ namespace TransitEmpire.Game
             }
         }
 
-        private static Station[] Snapshot(IReadOnlyList<Station> stations)
+        private (FogImage, byte[]) Render((List<Vec2> stations, HashSet<int> continents, HashSet<int> regions) snap)
         {
-            var arr = new Station[stations.Count];
-            for (int i = 0; i < arr.Length; i++) arr[i] = stations[i];
-            return arr;
+            FogImage fog = _renderer.Render(snap.stations, snap.continents, snap.regions);
+            return (fog, fog.Image.ToRgba32());
         }
 
-        private SpriteRenderer CreateRenderer(byte[] rgba, float alpha)
+        private SpriteRenderer CreateRenderer(FogImage fog, byte[] rgba, float alpha)
         {
-            Texture2D tex = _sprites.ToTexture(rgba, _renderer.Width, _renderer.Height, "fog");
-            float ppu = 1f / _renderer.KmPerPx;
+            Texture2D tex = _sprites.ToTexture(rgba, fog.Image.Width, fog.Image.Height, "fog");
+            float ppu = 1f / fog.KmPerPx;
             Sprite sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), Vector2.zero, ppu, 0, SpriteMeshType.FullRect);
             SpriteRenderer sr = MapUtil.CreateSprite("Fog Mask", _root, sprite, MapSorting.Fog, new Color(1f, 1f, 1f, alpha));
-            sr.transform.position = new Vector3(_renderer.X0, _renderer.Y0, 0f);
-            if (_material != null) sr.sharedMaterial = _material;
+            sr.transform.position = new Vector3(fog.X0, fog.Y0, 0f);
+            if (_material != null)
+            {
+                sr.sharedMaterial = _material;
+                // Wisps locked to the world: ≈1070 km swirls wherever this mask starts and however large it is.
+                const float wispKm = 6400f / 6f;
+                var block = new MaterialPropertyBlock();
+                sr.GetPropertyBlock(block);
+                block.SetFloat("_NoiseScale", 1f);
+                block.SetVector("_NoiseOffset", new Vector4(fog.X0 / wispKm, fog.Y0 / wispKm, fog.SpanX / wispKm, fog.SpanY / wispKm));
+                sr.SetPropertyBlock(block);
+            }
             return sr;
         }
 

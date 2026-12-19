@@ -35,13 +35,13 @@ namespace TransitEmpire.Game
 
         private void Spawn(RectTransform parent, Vector2 local, string text, Color color, bool big)
         {
-            if (_active >= MaxActive) return;
+            if (_active >= MaxActive || (Game.Settings != null && !Game.Settings.floatingIncome)) return;
             local = AvoidOverlap(parent, local);
             TextMeshProUGUI t = _pool.Count > 0 ? _pool.Pop() : UiFactory.Text("Float", _root, "", 30f, FontWeight.Bold, color, TextAlignmentOptions.Center);
             t.rectTransform.SetParent(parent, false);
             t.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), local, new Vector2(400f, 60f));
             t.text = text;
-            t.fontSize = big ? 40f : 30f;
+            TextScale.Size(t, big ? 40f : 30f);
             t.color = color;
             t.gameObject.SetActive(true);
             _active++;

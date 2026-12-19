@@ -5,10 +5,12 @@ namespace TransitEmpire.Game
     {
         public const int Backdrop = -100;
         public const int Terrain = -60;
-        /// <summary>Detail tiles: TerrainDetail + level (0…8), finer levels drawn on top.</summary>
+        /// <summary>Detail tiles: TerrainDetail + level (0…9), finer levels drawn on top.</summary>
         public const int TerrainDetail = -59;
         public const int RegionLabels = 63;
         public const int Water = -48;
+        /// <summary>Boats, their wakes and lighthouse beams on the sea.</summary>
+        public const int SeaLife = -47;
         public const int Grain = -45;
         public const int CloudShadows = -40;
         public const int RouteCasing = 10;

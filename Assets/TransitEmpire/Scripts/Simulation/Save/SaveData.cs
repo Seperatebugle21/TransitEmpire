@@ -12,7 +12,8 @@ namespace TransitEmpire.Simulation
     [Serializable]
     public class SaveData
     {
-        public const int CurrentVersion = 1;
+        /// <summary>2: the atlas grew to 9×5 and gained terrain styles; <see cref="legacyRegions"/> added.</summary>
+        public const int CurrentVersion = 2;
 
         public int version = CurrentVersion;
         public int seed;
@@ -27,10 +28,20 @@ namespace TransitEmpire.Simulation
         public List<int> unlockedContinents = new List<int>();
         /// <summary>Opened countries of the atlas (missing in older saves: home only).</summary>
         public List<int> unlockedRegions = new List<int> { 0 };
+        /// <summary>Foreign countries whose land comes from the first atlas generator (opened before
+        /// version 2). They are generated the old way so their stations stay where they are.</summary>
+        public List<int> legacyRegions = new List<int>();
         public List<string> usedNames = new List<string>();
         public List<SavedStation> stations = new List<SavedStation>();
         public List<SavedRoute> routes = new List<SavedRoute>();
         public Dictionary<string, int> globalUpgrades = new Dictionary<string, int>();
+        /// <summary>Levels of national works by id ("r3_snow_galleries"); absent in older saves.</summary>
+        public Dictionary<string, int> countryWorks = new Dictionary<string, int>();
+        /// <summary>Story chapters already told. Null in saves from before the story (they are caught up on load).</summary>
+        public List<string> storyTold;
+        /// <summary>Logbook: train class ids and station type keys seen so far.</summary>
+        public List<int> spottedTrains = new List<int>();
+        public List<int> spottedStations = new List<int>();
         public List<SavedEvent> activeEvents = new List<SavedEvent>();
         public Dictionary<string, float> eventCooldowns = new Dictionary<string, float>();
         public float nextEventIn;
@@ -154,6 +165,16 @@ namespace TransitEmpire.Simulation
         public bool batterySaver;
         public bool showFps;
         public bool reduceMotion;
+        /// <summary>Play story chapters as they are reached (off: they go straight to the journal).</summary>
+        public bool storyAutoplay = true;
+        /// <summary>Interface text size: 0 normal, 1 large, 2 larger.</summary>
+        public int textSize;
+        /// <summary>Rising "+€" labels where trains earn.</summary>
+        public bool floatingIncome = true;
+        /// <summary>A buzz on big moments (new city, new country, story chapter). Phones only.</summary>
+        public bool haptics;
+        /// <summary>Keep the screen from dimming while the game is open.</summary>
+        public bool keepAwake;
         /// <summary>Permanent bonus from founding new railways; survives starting a new world.</summary>
         public int legacyPoints;
         public int railwaysFounded;

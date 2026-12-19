@@ -11,6 +11,7 @@ namespace TransitEmpire.Game
     {
         public static DiscoveryPopup Show(DiscoveryResult result, Action visit)
         {
+            Haptics.Pulse();
             GameSimulation sim = Game.Sim;
             Station s = sim.Network.Stations[result.StationId];
             ThemeDefinition theme = sim.Data.Themes[s.ThemeIndex];
@@ -35,9 +36,7 @@ namespace TransitEmpire.Game
             d.AddText(kicker, 22f, FontWeight.SemiBold, UiTheme.Accent, -200f, 30f).characterSpacing = 12f;
             TextMeshProUGUI name = d.AddText(s.Name, 76f, FontWeight.Bold, UiTheme.Text, -232f, 92f);
             name.textWrappingMode = TextWrappingModes.NoWrap;
-            name.enableAutoSizing = true;
-            name.fontSizeMin = 40f;
-            name.fontSizeMax = 76f;
+            TextScale.AutoSize(name, 40f, 76f);
             d.AddText($"{theme.cityLabel ?? theme.name}  ·  {NumberFormat.Compact(s.Population)} inhabitants", 26f, FontWeight.Medium, themeColor, -326f, 36f);
             d.AddText(s.Description, 24f, FontWeight.Regular, UiTheme.TextSecondary, -374f, 110f, TextAlignmentOptions.Top, true).fontStyle = FontStyles.Italic;
 

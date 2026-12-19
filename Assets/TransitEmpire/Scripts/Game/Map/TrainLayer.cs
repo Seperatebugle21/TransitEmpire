@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TransitEmpire.Procedural;
 using TransitEmpire.Simulation;
 using UnityEngine;
 
@@ -78,7 +79,7 @@ namespace TransitEmpire.Game
             float locoScale = locoLen / 0.96f, carScale = carLen / 0.80f; // sprites are 96/80 px at ppu 100
             float dotScale = upp * 11f * s / 0.48f;
             float lights = Mathf.Clamp01((night - 0.15f) / 0.5f);
-            Color tint = ModelTints[Mathf.Clamp(sim.Research.TrainModelLevel, 0, ModelTints.Length - 1)];
+            Color modelTint = ModelTints[Mathf.Clamp(sim.Research.TrainModelLevel, 0, ModelTints.Length - 1)];
 
             for (int i = 0; i < trains.Count; i++)
             {
@@ -140,7 +141,9 @@ namespace TransitEmpire.Game
                     // A touch of sway when running fast, like a train taking the curves.
                     float sway = moving ? Mathf.Sin(time * 5f + v.Sway) * Mathf.Min(1.5f, t.Speed * 0.04f) : 0f;
                     Place(v.Loco.transform, pos, facing, locoScale, sway);
-                    v.Loco.color = vip ? VipTint : tint;
+                    // Each train wears its class's livery (lightened so it reads on the dark map).
+                    Color livery = Livery(sim.ClassOf(t), modelTint);
+                    v.Loco.color = vip ? VipTint : livery;
                     float back = locoLen * 0.5f + carLen * 0.55f;
                     for (int c = 0; c < Carriages; c++)
                     {
@@ -149,6 +152,7 @@ namespace TransitEmpire.Game
                         Vector2 f = t.Direction > 0 ? tan.ToWorld() : -tan.ToWorld();
                         float carSway = moving ? Mathf.Sin(time * 5f + v.Sway - (c + 1) * 0.9f) * Mathf.Min(1.5f, t.Speed * 0.04f) : 0f;
                         Place(v.Cars[c].transform, p.ToWorld(), f, carScale, carSway);
+                        v.Cars[c].color = Color.Lerp(livery, Color.white, 0.25f);
                         back += carLen * 1.05f;
                     }
                 }
@@ -167,6 +171,19 @@ namespace TransitEmpire.Game
                     v.Headlight.color = LampColor.WithAlpha(lights * (moving ? 0.75f : 0.35f) * flicker);
                 }
             }
+        }
+
+        private readonly Dictionary<int, Color> _liveries = new Dictionary<int, Color>();
+
+        private Color Livery(TrainClass c, Color fallback)
+        {
+            if (c == null) return fallback;
+            if (_liveries.TryGetValue(c.Id, out Color col)) return col;
+            Color body = TrainArt.Colour(c.Body).ToColor();
+            col = Color.Lerp(body, Color.white, 0.5f);
+            col.a = 1f;
+            _liveries[c.Id] = col;
+            return col;
         }
 
         private static void Place(Transform tr, Vector3 position, Vector2 facing, float scale, float extraAngle = 0f)

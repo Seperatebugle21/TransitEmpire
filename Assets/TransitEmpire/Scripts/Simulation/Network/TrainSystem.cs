@@ -47,11 +47,21 @@ namespace TransitEmpire.Simulation
         public int Capacity => Math.Max(1, (int)_modifiers.EvaluateUpgradesOnly(Stats.TrainCapacity, null, Cfg.baseCapacity));
         public int Platforms(Station s) => Math.Max(1, (int)_modifiers.EvaluateUpgradesOnly(Stats.Platforms, s, _data.Balance.stations.basePlatforms));
 
+        /// <summary>Extra multiplier on a fleet stat for one line (national works of the countries it touches).</summary>
+        public Func<string, Route, float> LineFactor;
+        /// <summary>Extra multiplier on a fleet stat at one station (national works of its country).</summary>
+        public Func<string, Station, float> StationFactor;
+
         public float CruiseSpeed(Route route)
         {
             float v = _modifiers.Evaluate(Stats.TrainSpeed, null, Cfg.baseSpeed);
+            if (LineFactor != null) v *= LineFactor(Stats.TrainSpeed, route);
             if (route.Overseas) v *= Cfg.overseasSpeedMultiplier;
-            if (route.Length > 300f) v = _modifiers.Evaluate(Stats.LongRouteSpeed, null, v);
+            if (route.Length > 300f)
+            {
+                v = _modifiers.Evaluate(Stats.LongRouteSpeed, null, v);
+                if (LineFactor != null) v *= LineFactor(Stats.LongRouteSpeed, route);
+            }
             return Math.Max(1f, v);
         }
 
@@ -96,7 +106,7 @@ namespace TransitEmpire.Simulation
                 switch (train.State)
                 {
                     case TrainState.Moving:
-                        Move(train, route, dt, accelMult);
+                        Move(train, route, dt, LineFactor != null ? accelMult * LineFactor(Stats.TrainAcceleration, route) : accelMult);
                         break;
                     case TrainState.Holding:
                         if (TryReserve(train, route)) train.State = TrainState.Moving;
@@ -215,11 +225,12 @@ namespace TransitEmpire.Simulation
             station.RevenueRate.Add(arrival.Revenue);
             station.Population = Math.Min(station.BasePopulation * _data.Balance.stations.maxPopulationMultiplier,
                 station.Population + (arrival.Delivered + arrival.Boarded) * _data.Balance.stations.populationGrowthPerDelivered
-                * _data.Themes[station.ThemeIndex].growthMultiplier);
+                * _data.Themes[station.ThemeIndex].growthMultiplier * Math.Max(0f, _modifiers.EvaluateUpgradesOnly(Stats.Growth, station, 1f)));
 
             float processing = _modifiers.Evaluate(Stats.Processing, station, Cfg.processingRate);
-            float dwell = _modifiers.Evaluate(Stats.DwellTime, null, Cfg.baseDwellSeconds)
-                          + (arrival.Delivered + arrival.Transferred + arrival.Boarded) / Math.Max(1f, processing);
+            float baseDwell = _modifiers.Evaluate(Stats.DwellTime, null, Cfg.baseDwellSeconds);
+            if (StationFactor != null) baseDwell *= StationFactor(Stats.DwellTime, station);
+            float dwell = baseDwell + (arrival.Delivered + arrival.Transferred + arrival.Boarded) / Math.Max(1f, processing);
             train.Timer = Math.Min(Cfg.maxDwellSeconds, dwell);
 
             Arrived?.Invoke(arrival);

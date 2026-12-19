@@ -11,7 +11,8 @@ namespace TransitEmpire.Simulation
     {
         public const string Currency = "€";
 
-        private static readonly string[] Suffixes = { "", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc" };
+        private static readonly string[] Suffixes = { "", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc",
+            "Ud", "Dd", "Td", "Qad", "Qid", "Sxd", "Spd", "Ocd", "Nod", "Vg", "Uvg", "Dvg" };
         private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
         /// <summary>€1,234 below 100k, then €123.4K, €12.35M ...</summary>

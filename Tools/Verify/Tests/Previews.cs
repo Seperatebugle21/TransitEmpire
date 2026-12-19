@@ -14,8 +14,12 @@ namespace TransitEmpire.Verify
     {
         public static string OutDir => Path.Combine(Program.RepoRoot, "Tools", "Verify", "out");
 
-        public static void Run()
+        public static void Run(string only = null)
         {
+            if (only == "cutscenes") { Cutscenes(); return; }
+            if (only == "trains") { TrainSheet(); return; }
+            if (only == "figures") { FigureSheet(); return; }
+            if (only == "stations") { StationSheet(); Dioramas(TestData.Load()); return; }
             GameData d = TestData.Load();
             var sw = Stopwatch.StartNew();
             var sim = GameSimulation.NewGame(d, 2222, DateTime.UtcNow);
@@ -25,6 +29,7 @@ namespace TransitEmpire.Verify
             sim.FastForward(30f);
             WorldMap w = sim.World;
             Console.WriteLine($"world+network: {sw.ElapsedMilliseconds} ms");
+            if (only == "tiles") { DetailTiles(sim); return; }
 
             sw.Restart();
             Region homeRegion = w.Regions[0];
@@ -37,6 +42,118 @@ namespace TransitEmpire.Verify
             AtlasOverview(sim);
             Dioramas(d);
             IconSheet(d);
+            Cutscenes();
+            TrainSheet();
+            StationSheet();
+            FigureSheet();
+        }
+
+        /// <summary>Every traveller variant: eight walk frames then four idle frames, on a dusk background.</summary>
+        private static void FigureSheet()
+        {
+            const int h = 96;
+            int fw = FigureArt.FrameWidth(h);
+            var sheet = new Image(fw * FigureArt.Frames, h * (FigureArt.Variants + 1));
+            sheet.Fill(Rgba.Hex("#2A3A47"));
+            var sw = Stopwatch.StartNew();
+            for (int v = 0; v <= FigureArt.Variants; v++)
+                sheet.Draw(FigureArt.Sheet(v % FigureArt.Variants, v == FigureArt.Variants, h), 0, (FigureArt.Variants - v) * h);
+            Console.WriteLine($"figures: {FigureArt.Variants + 1} sheets in {sw.ElapsedMilliseconds} ms");
+
+            // Boats with their wakes on a night sea, at the size the map shows them (x3).
+            var sea = new Image(600, 160);
+            sea.Fill(Rgba.Hex("#16303F"));
+            for (int v = 0; v < 3; v++)
+            {
+                Image wake = LightSprites.Wake(128, 48), boat = LightSprites.Boat(v, 64, 24);
+                int x = 20 + v * 195;
+                for (int i = 0; i < wake.Pixels.Length; i++) wake.Pixels[i] = new Rgba(0.85f, 0.92f, 0.96f, wake.Pixels[i].a * 0.3f);
+                sea.Draw(wake, x, 56);
+                sea.Draw(boat, x + 110, 68);
+            }
+            PngWriter.Save(sea, Path.Combine(OutDir, "boats.png"));
+            PngWriter.Save(sheet, Path.Combine(OutDir, "figures.png"));
+        }
+
+        /// <summary>A grid of station buildings: every architecture in two manners and two grades (shed layer over a plain dusk).</summary>
+        private static void StationSheet()
+        {
+            const int w = 1024, h = 384, cols = 4;
+            var picks = new System.Collections.Generic.List<StationType>();
+            for (int a = 0; a < StationCatalog.Archetypes; a++)
+            {
+                picks.Add(StationCatalog.Create(a % StationCatalog.Cultures, a, a % 2 == 0 ? 1 : 3));
+                picks.Add(StationCatalog.Create((a + 3) % StationCatalog.Cultures, a, a % 2 == 0 ? 3 : 0));
+            }
+            int rows = (picks.Count + cols - 1) / cols;
+            var sheet = new Image(w * cols, h * rows);
+            for (int i = 0; i < picks.Count; i++)
+            {
+                var frame = new Image(w, h);
+                var fp = new Painter(frame);
+                fp.VerticalGradient(0, 0, w - 1, h - 1, Rgba.Hex("#2A3F50"), Rgba.Hex("#060B12"));
+                fp.Rect(0, 0, w, h * 0.2f, Rgba.Hex("#0D151D"));
+                var layer = new Image(w, h);
+                var lights = new Image(w, h);
+                StationArchitecture.Draw(new Painter(layer), new Painter(lights), w, h, picks[i], new Rng(31 + i), new System.Collections.Generic.List<Vec2>());
+                Blur.Gaussian(lights, 3f);
+                layer.Draw(lights, 0, 0, BlendMode.Add, 1f);
+                frame.Draw(layer, 0, 0);
+                sheet.Draw(frame, (i % cols) * w, (rows - 1 - i / cols) * h);
+            }
+            PngWriter.Save(sheet, Path.Combine(OutDir, "stations.png"));
+        }
+
+        /// <summary>The home company's fifteen classes plus a sample of foreign ones: engine and one carriage each.</summary>
+        private static void TrainSheet()
+        {
+            GameData d = TestData.Load();
+            var sim = GameSimulation.NewGame(d, 2222, DateTime.UtcNow);
+            var classes = new System.Collections.Generic.List<TrainClass>(sim.TrainClasses.OfRegion(0));
+            for (int r = 1; r <= 3; r++) classes.AddRange(sim.TrainClasses.OfRegion(r));
+            Console.WriteLine($"train classes: {sim.TrainClasses.All.Count} in the atlas");
+            const int rowH = 104, cols = 3, colW = 700;
+            int rows = (classes.Count + cols - 1) / cols;
+            var sheet = new Image(cols * colW, rows * rowH);
+            sheet.Fill(Rgba.Hex("#1A2733"));
+            for (int i = 0; i < classes.Count; i++)
+            {
+                int x = (i % cols) * colW + 10, y = (rows - 1 - i / cols) * rowH + 4;
+                Image car = TrainArt.Carriage(classes[i]);
+                Image loco = TrainArt.Locomotive(classes[i]);
+                sheet.Draw(car, x, y);
+                sheet.Draw(loco, x + car.Width + 4, y);
+            }
+            PngWriter.Save(sheet, Path.Combine(OutDir, "trains.png"));
+        }
+
+        /// <summary>Every story illustration, flattened the way the cutscene player shows it (layers centred, lights glowing).</summary>
+        private static void Cutscenes()
+        {
+            const int w = 960, h = 540, cols = 4;
+            int rows = (CutscenePainter.Scenes.Length + cols - 1) / cols;
+            var sheet = new Image(w * cols, h * rows);
+            for (int i = 0; i < CutscenePainter.Scenes.Length; i++)
+            {
+                var sw = Stopwatch.StartNew();
+                CutsceneArt art = CutscenePainter.Paint(CutscenePainter.Scenes[i], 77, w, h);
+                long ms = sw.ElapsedMilliseconds;
+                var frame = new Image(w, h);
+                for (int k = 0; k < art.Layers.Count; k++)
+                {
+                    Image layer = art.Layers[k].Image;
+                    int ox = -(layer.Width - w) / 2;
+                    frame.Draw(layer, ox, 0);
+                    var glow = new Painter(frame) { Mode = BlendMode.Add };
+                    foreach (CutsceneLight light in art.Lights)
+                        if (light.Layer == k)
+                            glow.Glow(ox + light.U * layer.Width, light.V * h, light.Radius * h, light.Color, 0.35f);
+                }
+                sheet.Draw(frame, (i % cols) * w, (rows - 1 - i / cols) * h);
+                PngWriter.Save(frame, Path.Combine(OutDir, $"cutscene_{CutscenePainter.Scenes[i]}.png"));
+                Console.WriteLine($"cutscene {CutscenePainter.Scenes[i]}: {ms} ms, {art.Lights.Count} lights, {art.Smoke.Count} smoke, weather {art.Weather}");
+            }
+            PngWriter.Save(sheet, Path.Combine(OutDir, "cutscenes.png"));
         }
 
         /// <summary>Close-up detail tiles around the first city at five zoom levels, plus a 2×2 seam check.</summary>
@@ -65,6 +182,26 @@ namespace TransitEmpire.Verify
                 sheet.Draw(tile, tx * (px / 2), ty * (px / 2));
             }
             PngWriter.Save(sheet, Path.Combine(OutDir, "detail_tiles.png"));
+
+            // The same town as each country builds it: the deepest zoom (1.56 km tile) and two
+            // levels coarser, to check that detail fades into texture instead of aliasing.
+            var townSheet = new Image(3 * 392, 6 * 392);
+            townSheet.Fill(Rgba.Hex("#101820"));
+            sw.Restart();
+            for (int style = 0; style < 6; style++)
+            {
+                var styled = new System.Collections.Generic.List<TownSpot>();
+                foreach (TownSpot t in towns) styled.Add(new TownSpot { Position = t.Position, Level = 7, Seed = t.Seed, Angle = t.Angle, Style = style });
+                float[] views = { 1.15f, 0.78f, 6.25f };
+                for (int k = 0; k < views.Length; k++)
+                {
+                    Vec2 at = new Vec2(c.x + (k == 1 ? 0.62f : 0f), c.y + (k == 1 ? 0.55f : 0.25f));
+                    Image tile = TerrainRenderer.RenderTile(ctx, at.x - views[k] * 0.5f, at.y - views[k] * 0.5f, views[k], 384, styled);
+                    townSheet.Draw(tile, k * 392, (5 - style) * 392);
+                }
+            }
+            Console.WriteLine($"town tiles: {sw.ElapsedMilliseconds / 18} ms per 384px tile");
+            PngWriter.Save(townSheet, Path.Combine(OutDir, "towns.png"));
         }
 
         /// <summary>The whole atlas at a glance with only the home country open (as a new player sees it).</summary>
@@ -72,14 +209,21 @@ namespace TransitEmpire.Verify
         {
             WorldMap w = sim.World;
             var sw = Stopwatch.StartNew();
-            Image atlas = TerrainRenderer.Render(w, 1600);
+            // Every country, as a late-game player would know them (the variety of landscapes).
+            AtlasGenerator.EnsureThrough(w, w.Regions.Count - 1);
+            Image atlas = TerrainRenderer.Render(w, 2400);
+            PngWriter.Save(atlas, Path.Combine(OutDir, "atlas_full.png"));
             var fogRenderer = new FogRenderer(w, 1000);
-            Image fog = fogRenderer.Render(sim.Network.Stations, id => sim.Exploration.IsUnlocked(id), r => r <= 1);
+            var continents = new System.Collections.Generic.HashSet<int>();
+            for (int i = 0; i < w.Continents.Count; i++) if (sim.Exploration.IsUnlocked(i)) continents.Add(i);
+            var points = new System.Collections.Generic.List<Vec2>();
+            foreach (Station s in sim.Network.Stations) points.Add(s.Position);
+            FogImage fog = fogRenderer.Render(points, continents, new System.Collections.Generic.HashSet<int> { 0, 1 });
             for (int y = 0; y < atlas.Height; y++)
                 for (int x = 0; x < atlas.Width; x++)
                 {
                     float wx = w.MinX + (x + 0.5f) * w.Width / atlas.Width, wy = w.MinY + (y + 0.5f) * w.Height / atlas.Height;
-                    Rgba f = fog.Sample((wx - fogRenderer.X0) / fogRenderer.SpanX, (wy - fogRenderer.Y0) / fogRenderer.SpanY);
+                    Rgba f = fog.Image.Sample((wx - fog.X0) / fog.SpanX, (wy - fog.Y0) / fog.SpanY);
                     atlas.Pixels[y * atlas.Width + x] = Rgba.Over(atlas.Pixels[y * atlas.Width + x], f);
                 }
             Console.WriteLine($"atlas overview: {sw.ElapsedMilliseconds} ms");
@@ -104,12 +248,16 @@ namespace TransitEmpire.Verify
 
             // Fog of war.
             var fogRenderer = new FogRenderer(w, 1792);
-            var fog = fogRenderer.Render(sim.Network.Stations, id => sim.Exploration.IsUnlocked(id), sim.Exploration.IsRegionUnlocked);
+            var unlocked = new System.Collections.Generic.HashSet<int>();
+            for (int i = 0; i < w.Continents.Count; i++) if (sim.Exploration.IsUnlocked(i)) unlocked.Add(i);
+            var stationPoints = new System.Collections.Generic.List<Vec2>();
+            foreach (Station s in sim.Network.Stations) stationPoints.Add(s.Position);
+            FogImage fog = fogRenderer.Render(stationPoints, unlocked, new System.Collections.Generic.HashSet<int>(sim.Exploration.UnlockedRegions));
             for (int y = 0; y < vh; y++)
                 for (int x = 0; x < vw; x++)
                 {
                     float wx = (x + ox + 0.5f) * kmPerPx, wy = (y + oy + 0.5f) * kmPerPx;
-                    Rgba f = fog.Sample((wx - fogRenderer.X0) / fogRenderer.SpanX, (wy - fogRenderer.Y0) / fogRenderer.SpanY);
+                    Rgba f = fog.Image.Sample((wx - fog.X0) / fog.SpanX, (wy - fog.Y0) / fog.SpanY);
                     view.Pixels[y * vw + x] = Rgba.Over(view.Pixels[y * vw + x], f);
                 }
 
@@ -159,7 +307,9 @@ namespace TransitEmpire.Verify
             for (int i = 0; i < themes.Length; i++)
             {
                 var sw = Stopwatch.StartNew();
-                DioramaLayers l = DioramaRenderer.Render(themes[i], feats[i], 2, 1000 + i, w, h, levels[i], styles[i], arch[i]);
+                StationType type = StationCatalog.Create(styles[i], StationCatalog.ArchetypeFor(themes[i], feats[i], 1000 + i), StationCatalog.GradeFor(levels[i]));
+                DioramaLayers l = DioramaRenderer.Render(themes[i], feats[i], 2, 1000 + i, w, h, levels[i], styles[i], arch[i], type);
+                Console.WriteLine($"  {themes[i]}: {type.Name}");
                 var frame = new Image(w, h);
                 frame.Draw(l.Sky, 0, 0);
                 frame.Draw(l.Far, 0, 0);
@@ -173,8 +323,19 @@ namespace TransitEmpire.Verify
                 frame.Draw(car, 520, railY - 14);
                 frame.Draw(car, 770, railY - 14);
                 frame.Draw(loco, 1020, railY - 14);
+                // What the game adds live: clock hands (here at ten past ten) and chimney smoke.
+                var fp = new Painter(frame);
+                foreach (Dial dl in l.Clocks)
+                {
+                    float cx = dl.X * w, cy = dl.Y * h, r = dl.R * h;
+                    fp.Line(cx, cy, cx + MathUtil.Sin(-0.52f) * r * 0.52f, cy + MathUtil.Cos(-0.52f) * r * 0.52f, Math.Max(2f, r * 0.13f), Rgba.Hex("#070B10"));
+                    fp.Line(cx, cy, cx + MathUtil.Sin(0.84f) * r * 0.8f, cy + MathUtil.Cos(0.84f) * r * 0.8f, Math.Max(1.5f, r * 0.085f), Rgba.Hex("#070B10"));
+                }
+                foreach (Vec2 sm in l.Smoke)
+                    for (int k = 0; k < 4; k++) fp.Glow(sm.x * w + k * 6f, sm.y * h + 6f + k * 12f, 8f + k * 4f, Rgba.Hex("#7D8B96"), 0.35f - k * 0.06f);
+                Console.WriteLine($"    clocks {l.Clocks.Length}, chimneys {l.Smoke.Length}");
                 for (int k = 0; k < 14; k++)
-                    frame.Draw(DioramaRenderer.Traveller(k, k == 5, 46), 140 + k * 24 + (k % 3) * 5, (int)(l.PlatformTops[l.PlatformTops.Length - 1] * h) - 3);
+                    frame.Draw(FigureArt.Frame((k * 3) % FigureArt.Variants, k == 5, (k * 5) % FigureArt.Frames, 46), 140 + k * 24 + (k % 3) * 5, (int)(l.PlatformTops[l.PlatformTops.Length - 1] * h) - 3);
                 sheet.Draw(frame, 0, h * (themes.Length - 1 - i));
                 Console.WriteLine($"diorama {themes[i]}: {sw.ElapsedMilliseconds} ms");
             }

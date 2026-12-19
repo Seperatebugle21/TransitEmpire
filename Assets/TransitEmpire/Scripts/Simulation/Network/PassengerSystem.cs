@@ -126,7 +126,8 @@ namespace TransitEmpire.Simulation
                 PassengerTypeDefinition def = _data.PassengerTypes[t];
                 if (def.isVip) { _typeWeights[t] = 0f; continue; }
                 theme.passengerWeights.TryGetValue(def.id, out float w);
-                _typeWeights[t] = w * _modifiers.EventMultiplier(Stats.TypePrefix + def.id, s);
+                // Landmarks, research, national works and events all shift the mix of travellers.
+                _typeWeights[t] = w * Math.Max(0f, _modifiers.Evaluate(Stats.TypePrefix + def.id, s, 1f));
             }
 
             float vipChance = VipChance(s);

@@ -48,7 +48,7 @@ namespace TransitEmpire.Game
                 b.Label.text = o.label;
                 b.Label.alignment = TextAlignmentOptions.TopLeft;
                 b.Label.rectTransform.Stretch(28f, 220f, 16f, 50f);
-                b.Label.fontSize = 28f;
+                TextScale.Size(b.Label, 28f);
                 Color sub = i == 0 ? UiTheme.Ink.WithAlpha(0.75f) : UiTheme.TextSecondary;
                 TextMeshProUGUI detail = UiFactory.Text("Detail", b.transform, Detail(sim, o), 20f, FontWeight.Regular, sub, TextAlignmentOptions.BottomLeft);
                 detail.rectTransform.Stretch(28f, 220f, 60f, 14f);

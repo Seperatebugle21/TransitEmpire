@@ -132,6 +132,8 @@ namespace TransitEmpire.Game
         public Sprite LightPool => Get("fx_lightpool", () => LightSprites.LightPool(128), 100f);
         public Sprite LightShaft => Get("fx_lightshaft", () => LightSprites.LightShaft(128, 512), 100f);
         public Sprite Ferry => Get("map_ferry", () => LightSprites.Ferry(96, 40), 100f);
+        public Sprite Boat(int variant) => Get("map_boat_" + variant, () => LightSprites.Boat(variant, 64, 24), 100f);
+        public Sprite Wake => Get("map_wake", () => LightSprites.Wake(128, 48), 100f);
         public Sprite Bird(int frame) => Get("fx_bird_" + frame, () => LightSprites.Bird(32, frame), 100f);
         public Sprite RainStreak => Get("fx_rain", () => LightSprites.RainStreak(4, 48), 100f);
         public Sprite Flake => Get("fx_flake", () => LightSprites.Flake(16), 100f);

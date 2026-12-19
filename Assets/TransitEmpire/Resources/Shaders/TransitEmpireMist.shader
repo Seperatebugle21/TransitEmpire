@@ -9,7 +9,8 @@ Shader "TransitEmpire/Mist"
         [PerRendererData] _MainTex ("Fog Mask", 2D) = "white" {}
         _NoiseTex ("Noise", 2D) = "white" {}
         _Color ("Tint", Color) = (1,1,1,1)
-        _NoiseScale ("Noise Scale", Float) = 6
+        [PerRendererData] _NoiseScale ("Noise Scale", Float) = 6
+        [PerRendererData] _NoiseOffset ("Noise Offset (xy) and Axis Scale (zw)", Vector) = (0, 0, 1, 1)
         _Drift ("Drift Speed", Vector) = (0.006, 0.003, -0.004, 0.005)
         _Strength ("Wisp Strength", Range(0,1)) = 0.35
     }
@@ -32,6 +33,7 @@ Shader "TransitEmpire/Mist"
             sampler2D _NoiseTex;
             fixed4 _Color;
             float _NoiseScale;
+            float4 _NoiseOffset;
             float4 _Drift;
             float _Strength;
 
@@ -51,8 +53,11 @@ Shader "TransitEmpire/Mist"
             {
                 fixed4 mask = tex2D(_MainTex, i.uv);
                 float t = _Time.y;
-                float n1 = tex2D(_NoiseTex, i.uv * _NoiseScale + _Drift.xy * t).a;
-                float n2 = tex2D(_NoiseTex, i.uv * _NoiseScale * 1.9 + _Drift.zw * t).a;
+                // Offset and scale come per sprite, so the wisps stay locked to the world however
+                // large the mask is and wherever it starts.
+                float2 nuv = i.uv * _NoiseScale * _NoiseOffset.zw + _NoiseOffset.xy;
+                float n1 = tex2D(_NoiseTex, nuv + _Drift.xy * t).a;
+                float n2 = tex2D(_NoiseTex, nuv * 1.9 + _Drift.zw * t).a;
                 float wisps = (n1 * 0.6 + n2 * 0.4);
                 fixed4 c = mask * i.color;
                 c.rgb = lerp(c.rgb, c.rgb + 0.06, wisps);

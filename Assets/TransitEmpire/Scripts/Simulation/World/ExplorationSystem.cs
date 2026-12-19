@@ -77,7 +77,7 @@ namespace TransitEmpire.Simulation
             get
             {
                 for (int i = 0; i < _world.Continents.Count; i++)
-                    if (!_unlocked.Contains(i) && _unlockedRegions.Contains(_world.Continents[i].RegionId)) return i;
+                    if (!_unlocked.Contains(i) && _unlockedRegions.Contains(_world.Continents[i].RegionId) && _world.Continents[i].SiteIds.Count > 0) return i;
                 return -1;
             }
         }
@@ -94,12 +94,21 @@ namespace TransitEmpire.Simulation
             }
         }
 
-        public int StationsRequiredForRegion(int regionId) =>
-            Atlas.stationsRequired + Atlas.stationsPerRegion * Math.Max(0, regionId - 1);
+        public int StationsRequiredForRegion(int regionId)
+        {
+            int early = Math.Min(Math.Max(0, regionId - 1), Math.Max(0, Atlas.lateRegionFrom - 1));
+            int late = Math.Max(0, regionId - Math.Max(1, Atlas.lateRegionFrom));
+            return Atlas.stationsRequired + Atlas.stationsPerRegion * early + Atlas.lateStationsPerRegion * late;
+        }
 
         /// <summary>A voyage abroad: a fixed, steeply rising price, but never less than a few city discoveries.</summary>
-        public double RegionCost(int regionId) =>
-            Pricing.RoundNicely(Math.Max(Atlas.baseCost * Math.Pow(Atlas.costGrowth, Math.Max(0, regionId - 1)), NextCityCost * Atlas.cityCostFactor));
+        public double RegionCost(int regionId)
+        {
+            int early = Math.Min(Math.Max(0, regionId - 1), Math.Max(0, Atlas.lateRegionFrom - 1));
+            int late = Math.Max(0, regionId - Math.Max(1, Atlas.lateRegionFrom));
+            double fixedPrice = Atlas.baseCost * Math.Pow(Atlas.costGrowth, early) * Math.Pow(Atlas.lateCostGrowth, late);
+            return Pricing.RoundNicely(Math.Max(fixedPrice, NextCityCost * Atlas.cityCostFactor));
+        }
 
         /// <summary>Every continent of every opened country has been reached.</summary>
         public bool AllOpenRegionsExplored
@@ -110,7 +119,7 @@ namespace TransitEmpire.Simulation
                 {
                     Region region = _world.Regions[r];
                     for (int c = region.FirstContinent; c < region.FirstContinent + region.ContinentCount; c++)
-                        if (!_unlocked.Contains(c)) return false;
+                        if (!_unlocked.Contains(c) && _world.Continents[c].SiteIds.Count > 0) return false;
                 }
                 return true;
             }
@@ -125,8 +134,12 @@ namespace TransitEmpire.Simulation
             result = default;
             if (regionId <= 0 || regionId >= _world.Regions.Count || _unlockedRegions.Contains(regionId)) return false;
             Region region = _world.Regions[regionId];
-            if (region.ContinentCount == 0) return false;
-            int continentId = region.FirstContinent;
+            if (!region.Generated || region.ContinentCount == 0) return false;
+            // Land at the continent nearest the country's heart that has room for a city.
+            int continentId = -1;
+            for (int c = region.FirstContinent; c < region.FirstContinent + region.ContinentCount && continentId < 0; c++)
+                if (_world.Continents[c].SiteIds.Count > 0) continentId = c;
+            if (continentId < 0) return false;
             _unlockedRegions.Add(regionId);
             if (!TryOpenContinent(seed, continentId, out result))
             {
@@ -157,7 +170,11 @@ namespace TransitEmpire.Simulation
             int regionId = region != null ? region.Id : 0;
             int local = region != null && regionId > 0 ? continentId - region.FirstContinent : continentId;
             double cost = NextCityCost * _data.Balance.exploration.continentCostMultiplier * (1.0 + 0.5 * Math.Max(0, local - 1));
-            if (regionId > 0) cost *= Math.Pow(Atlas.continentCostPerRegion, regionId);
+            if (regionId > 0)
+            {
+                int early = Math.Min(regionId, Math.Max(0, Atlas.lateRegionFrom - 1));
+                cost *= Math.Pow(Atlas.continentCostPerRegion, early) * Math.Pow(Atlas.lateContinentCostPerRegion, regionId - early);
+            }
             return Pricing.RoundNicely(cost);
         }
 

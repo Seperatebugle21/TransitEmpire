@@ -20,7 +20,7 @@ namespace TransitEmpire.Verify
             int failures = 0;
             if (mode == "tests" || mode == "all") failures += RunTests(args.Length > 1 ? args[1] : null);
             if (mode == "balance" || mode == "all") BalanceReport.Run();
-            if (mode == "previews" || mode == "all") Previews.Run();
+            if (mode == "previews" || mode == "all") Previews.Run(mode == "previews" && args.Length > 1 ? args[1] : null);
             return failures == 0 ? 0 : 1;
         }
 
@@ -31,6 +31,8 @@ namespace TransitEmpire.Verify
             ArtTests.Register(tests);
             ProgressionTests.Register(tests);
             AtlasTests.Register(tests);
+            OfflineTests.Register(tests);
+            ContentTests.Register(tests);
             if (!string.IsNullOrEmpty(filter)) tests.RemoveAll(t => t.Item1.IndexOf(filter, StringComparison.OrdinalIgnoreCase) < 0);
             int failed = 0;
             foreach ((string name, Action test) in tests)

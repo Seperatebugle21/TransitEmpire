@@ -23,6 +23,8 @@ namespace TransitEmpire.Simulation
             for (int i = 0; i < k; i++)
             {
                 double g = cfg.minimumGrowth + (cfg.initialGrowth - cfg.minimumGrowth) * Math.Exp(-i / Math.Max(0.01, cfg.growthDecay));
+                // Far into the atlas the curve flattens, or the outer countries could never be afforded.
+                if (cfg.lateFrom > 0 && i + 2 >= cfg.lateFrom) g = Math.Min(g, cfg.lateGrowth);
                 cost *= g;
             }
             return RoundNicely(cost);

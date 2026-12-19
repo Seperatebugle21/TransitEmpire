@@ -37,7 +37,7 @@ namespace TransitEmpire.Verify
             return sim;
         }
 
-        private static void CompleteResearch(GameSimulation sim, string id)
+        internal static void CompleteResearch(GameSimulation sim, string id)
         {
             ResearchDefinition def = sim.Data.ResearchNode(id);
             foreach (string req in def.requires) if (!sim.Research.IsDone(req)) CompleteResearch(sim, req);

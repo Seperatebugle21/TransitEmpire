@@ -48,7 +48,7 @@ namespace TransitEmpire.Simulation
         public List<float> PassengerHistory { get; } = new List<float>();
         public const float HistoryInterval = 10f;
         public const int HistoryLength = 180;
-        private float _historyTimer;
+        private float _historyTimer, _logbookTimer;
         private long _historyDelivered;
 
         public int LinesBuilt { get; private set; }
@@ -79,11 +79,11 @@ namespace TransitEmpire.Simulation
         public event Action<ResearchDefinition> ResearchCompleted;
         public event Action<PendingDecision> DecisionPosed;
 
-        private GameSimulation(GameData data, int seed, int sessionSalt)
+        private GameSimulation(GameData data, int seed, int sessionSalt, ICollection<int> legacyRegions = null, ICollection<int> openedRegions = null)
         {
             Data = data;
             Seed = seed;
-            World = AtlasGenerator.Generate(seed, data.Balance.world, data.Balance.atlas, data.Balance.continentNames);
+            World = AtlasGenerator.Generate(seed, data.Balance.world, data.Balance.atlas, data.Balance.continentNames, legacyRegions, openedRegions);
             Clock = new GameClock(data.Balance.time);
             Upgrades = new UpgradeSystem(data);
             Upgrades.StationPriceScale = st => World.WealthOf(st.ContinentId);
@@ -103,10 +103,18 @@ namespace TransitEmpire.Simulation
             Achievements = new AchievementSystem(data);
             Legacy = new LegacyBonus(prog.legacy);
             Decisions = new DecisionSystem(data);
+            Works = new CountryWorks(data, World, id => Exploration.IsRegionUnlocked(id));
+            Story = new StorySystem(data);
+            TrainClasses = new TrainCatalog(World, seed);
+            Logbook = new Logbook();
+            Trains.LineFactor = (stat, route) => Works.LineFactor(stat, Network.Stations[route.A], Network.Stations[route.B]);
+            Trains.StationFactor = (stat, station) => Works.StationFactor(stat, station);
+            Modifiers.AddSource(Works);
             Modifiers.AddSource(Decisions);
             Modifiers.AddSource(CityLevels);
             Modifiers.AddSource(Research);
             Modifiers.AddSource(Legacy);
+            Modifiers.AddSource(Logbook);
             _rng = new Rng(MathUtil.Hash(seed, sessionSalt));
             Trains.Arrived += OnTrainArrived;
             Research.Completed += r =>
@@ -151,7 +159,12 @@ namespace TransitEmpire.Simulation
 
         public static GameSimulation Load(GameData data, SaveData save, DateTime nowUtc, out OfflineReport offline, int sessionSalt = 0)
         {
-            var sim = new GameSimulation(data, save.seed, sessionSalt)
+            // Countries opened by the first atlas keep their original land (no terrain style).
+            var legacy = new List<int>();
+            if (save.legacyRegions != null) foreach (int r in save.legacyRegions) if (r > 0) legacy.Add(r);
+            var opened = new List<int> { 0 };
+            if (save.unlockedRegions != null) opened.AddRange(save.unlockedRegions);
+            var sim = new GameSimulation(data, save.seed, sessionSalt, legacy, opened)
             {
                 Money = save.money,
                 TotalEarned = save.totalEarned,
@@ -160,7 +173,7 @@ namespace TransitEmpire.Simulation
                 TutorialStep = save.tutorialStep,
                 BestIncomePerSecond = save.stats?.bestIncomePerSecond ?? 0,
             };
-            sim.CreatedUtc = ParseDate(save.createdUtc, nowUtc);
+            sim.CreatedUtc = ParseUtc(save.createdUtc, nowUtc);
             sim.Clock.Restore(save.timeOfDay, save.day);
 
             if (save.unlockedRegions != null) foreach (int r in save.unlockedRegions) sim.Exploration.MarkRegionUnlocked(r);
@@ -178,6 +191,7 @@ namespace TransitEmpire.Simulation
                 sim.Exploration.Connect(sim.Network.Stations[r.a], sim.Network.Stations[r.b], r.overseas);
             }
             sim.Upgrades.LoadGlobalLevels(save.globalUpgrades);
+            sim.Works.Load(save.countryWorks);
             sim.Network.RecomputeRouting();
             sim.Trains.EnsureTrainCounts();
             sim.Events.Load(save.activeEvents, save.eventCooldowns, save.nextEventIn, sim.Network, sim._rng);
@@ -190,19 +204,11 @@ namespace TransitEmpire.Simulation
                 sim.Passengers.Lost = save.stats.passengersLost;
             }
 
-            // Offline earnings: a fraction of the recent income rate, capped.
-            offline = default;
-            DateTime saved = ParseDate(save.savedUtc, nowUtc);
-            double seconds = Math.Max(0, (nowUtc - saved).TotalSeconds);
-            EconomyConfig eco = data.Balance.economy;
-            seconds = Math.Min(seconds, eco.offlineMaxHours * 3600.0);
-            if (seconds > 60 && save.averageIncomePerSecond > 0)
-            {
-                offline.Seconds = seconds;
-                offline.Earnings = Math.Floor(save.averageIncomePerSecond * seconds * eco.offlineEarningsFraction);
-                sim.AddMoney(offline.Earnings);
-            }
+            // Offline earnings: a fraction of the recent income rate, capped. Only real elapsed time
+            // counts: a clock set backwards or a reopen within a minute pays nothing.
             sim.Income.Prime(save.averageIncomePerSecond);
+            DateTime saved = ParseUtc(save.savedUtc, nowUtc);
+            offline = sim.GrantOfflineEarnings((nowUtc - saved).TotalSeconds, save.averageIncomePerSecond);
 
             sim.Legacy.Points = Math.Max(0, save.legacyPoints);
             sim.LinesBuilt = save.linesBuilt;
@@ -219,6 +225,8 @@ namespace TransitEmpire.Simulation
             if (save.passengerHistory != null) sim.PassengerHistory.AddRange(save.passengerHistory);
             sim._historyDelivered = sim.Trains.Delivered;
             sim.Trains.EnsureTrainCounts();
+            sim.Story.Load(save.storyTold, sim);
+            sim.Logbook.Load(save.spottedTrains, save.spottedStations);
             sim.InitProgression();
             return sim;
         }
@@ -267,8 +275,14 @@ namespace TransitEmpire.Simulation
                 },
             };
             save.unlockedContinents.AddRange(Exploration.UnlockedContinents);
+            save.countryWorks = Works.Save();
+            save.storyTold = Story.Save();
+            save.spottedTrains = Logbook.SaveTrains();
+            save.spottedStations = Logbook.SaveStations();
             save.unlockedRegions = new List<int>(Exploration.UnlockedRegions);
             save.unlockedRegions.Sort();
+            save.legacyRegions = new List<int>();
+            foreach (Region r in World.Regions) if (r.Id > 0 && r.Generated && r.Terrain == null) save.legacyRegions.Add(r.Id);
             save.usedNames.AddRange(Cities.UsedNames);
             foreach (Station s in Network.Stations)
             {
@@ -293,10 +307,39 @@ namespace TransitEmpire.Simulation
             return save;
         }
 
-        private static DateTime ParseDate(string value, DateTime fallback)
+        /// <summary>
+        /// Reads a stored timestamp as UTC. Saves write the round-trip form ("o", with a Z); a string
+        /// without zone information is taken as UTC as well, never as device-local time (reading it
+        /// as local is what used to add the UTC offset, an hour in Central Europe, to every absence).
+        /// </summary>
+        public static DateTime ParseUtc(string value, DateTime fallback)
         {
-            return DateTime.TryParse(value, System.Globalization.CultureInfo.InvariantCulture,
-                System.Globalization.DateTimeStyles.RoundtripKind, out DateTime d) ? d.ToUniversalTime() : fallback;
+            if (string.IsNullOrEmpty(value)) return fallback;
+            const System.Globalization.DateTimeStyles styles =
+                System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal;
+            return DateTime.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, styles, out DateTime d)
+                ? DateTime.SpecifyKind(d, DateTimeKind.Utc)
+                : fallback;
+        }
+
+        /// <summary>
+        /// Pays for time the game did not run (closed, or suspended in the background): a fraction of
+        /// the recent income rate, capped at the configured hours. Absences of a minute or less pay
+        /// nothing. Returns what was paid.
+        /// </summary>
+        public OfflineReport GrantOfflineEarnings(double seconds, double incomePerSecond = -1)
+        {
+            var report = default(OfflineReport);
+            if (double.IsNaN(seconds) || seconds <= 60) return report;
+            double rate = incomePerSecond >= 0 ? incomePerSecond : Income.PerSecond;
+            if (rate <= 0 || double.IsNaN(rate) || double.IsInfinity(rate)) return report;
+            EconomyConfig eco = Data.Balance.economy;
+            report.Seconds = Math.Min(seconds, eco.offlineMaxHours * 3600.0);
+            report.Earnings = Math.Floor(rate * report.Seconds * eco.offlineEarningsFraction);
+            // A windfall, not live income: counting it as income would inflate the rate that the
+            // next absence is paid from.
+            if (report.Earnings > 0) AddMoney(report.Earnings, false);
+            return report;
         }
 
         // ------------------------------------------------------------------ tick
@@ -332,6 +375,12 @@ namespace TransitEmpire.Simulation
             foreach (Station s in Network.Stations) flat += Modifiers.EvaluateUpgradesOnly(Stats.ResearchFlat, s, 0f);
             Research.Tick(dt, Network.Stations.Count, Modifiers, flat);
             Decisions.Tick(dt, this, _rng);
+            _logbookTimer += dt;
+            if (_logbookTimer >= 2f)
+            {
+                _logbookTimer = 0f;
+                Logbook.Observe(this);
+            }
             _historyTimer += dt;
             if (_historyTimer >= HistoryInterval)
             {
@@ -680,6 +729,8 @@ namespace TransitEmpire.Simulation
         {
             result = default;
             if (regionId != NextRegion || !RegionRequirementMet(regionId)) return false;
+            if (ExtendWorldSynchronously && !RegionReady(regionId)) ExtendWorldNow();
+            if (!RegionReady(regionId)) return false;
             double cost = RegionCost(regionId);
             if (!CanAfford(cost)) return false;
             if (!Exploration.TryOpenRegion(Seed, regionId, out result)) return false;
@@ -688,8 +739,44 @@ namespace TransitEmpire.Simulation
             AfterNetworkChange();
             Research.PickNextIfIdle();
             Contracts.OnDiscovery(this);
+            if (ExtendWorldSynchronously) ExtendWorldNow();
             CityDiscovered?.Invoke(result);
             return true;
+        }
+
+        // ------------------------------------------------------------------ atlas streaming
+
+        /// <summary>
+        /// When true (tests, tools) the atlas generates newly needed countries on the spot. The game
+        /// sets it false and generates them on a worker thread instead (see <see cref="WorldBehind"/>).
+        /// </summary>
+        public bool ExtendWorldSynchronously { get; set; } = true;
+
+        /// <summary>Highest country id the opened countries need generated (neighbours and the next one).</summary>
+        public int WorldRequiredThrough => AtlasGenerator.RequiredThrough(World, Exploration.UnlockedRegions);
+
+        /// <summary>True while countries that should be visible have not been generated yet.</summary>
+        public bool WorldBehind => World.Atlas != null && World.GeneratedRegions <= WorldRequiredThrough;
+
+        public bool RegionReady(int regionId) => regionId >= 0 && regionId < World.Regions.Count && World.Regions[regionId].Generated;
+
+        /// <summary>Raised after countries were added to the atlas (views rebuild terrain, mist and towns).</summary>
+        public event Action WorldExtended;
+
+        /// <summary>Generates every country the atlas needs right now, on this thread.</summary>
+        public void ExtendWorldNow()
+        {
+            if (!WorldBehind) return;
+            AtlasGenerator.EnsureThrough(World, WorldRequiredThrough);
+            WorldExtended?.Invoke();
+        }
+
+        /// <summary>Attaches countries generated elsewhere (in id order, starting at the next missing one).</summary>
+        public void AttachGeneratedRegions(int from, WorldMap[] data)
+        {
+            if (data == null || from != World.GeneratedRegions) return;
+            for (int i = 0; i < data.Length; i++) AtlasGenerator.Attach(World, from + i, data[i]);
+            if (data.Length > 0) WorldExtended?.Invoke();
         }
 
         private void AfterNetworkChange()
@@ -703,6 +790,9 @@ namespace TransitEmpire.Simulation
 
         /// <summary>Foreign countries open (the home country does not count).</summary>
         public int ForeignCountries => Math.Max(0, Exploration.UnlockedRegionCount - 1);
+
+        /// <summary>Whether enough foreign countries are open for an upgrade (otherwise it is not shown at all).</summary>
+        public bool CountryRequirementMet(UpgradeDefinition def) => def != null && ForeignCountries >= def.requiresRegions;
 
         /// <summary>Whether an upgrade's research and country requirements are met.</summary>
         public bool UpgradeUnlocked(UpgradeDefinition def) =>
@@ -749,6 +839,55 @@ namespace TransitEmpire.Simulation
                 outcome.Research *= (float)Math.Sqrt(Math.Max(1, Network.Stations.Count));
                 Research.AddPoints(outcome.Research);
             }
+            return true;
+        }
+
+        /// <summary>National works of every country (only those of opened countries can be bought).</summary>
+        public CountryWorks Works { get; }
+
+        /// <summary>The story told as the railway grows (chapters, journal).</summary>
+        public StorySystem Story { get; }
+
+        /// <summary>Every train class of every country's railway.</summary>
+        public TrainCatalog TrainClasses { get; }
+
+        /// <summary>Train classes and station types seen so far.</summary>
+        public Logbook Logbook { get; }
+
+        /// <summary>The country a line belongs to: the one its first station stands in.</summary>
+        public int RegionOfRoute(Route route)
+        {
+            Region r = World.RegionOfContinent(Network.Stations[route.A].ContinentId);
+            return r != null ? r.Id : 0;
+        }
+
+        /// <summary>The class a train runs as (its line's country, the fleet generation, and the train's id).</summary>
+        public TrainClass ClassOf(Train t)
+        {
+            if (t == null || t.RouteId < 0 || t.RouteId >= Network.Routes.Count) return null;
+            return TrainClasses.ClassFor(t.Id, RegionOfRoute(Network.Routes[t.RouteId]), Research.TrainModelLevel);
+        }
+
+        /// <summary>The station building a city has now (its architecture never changes; its grade follows the city).</summary>
+        public StationType StationTypeOf(Station s)
+        {
+            if (s == null) return null;
+            Region r = World.RegionOfContinent(s.ContinentId);
+            int culture = r != null ? Math.Max(0, Math.Min(StationCatalog.Cultures - 1, r.Style)) : 0;
+            string theme = s.ThemeIndex >= 0 && s.ThemeIndex < Data.Themes.Count ? Data.Themes[s.ThemeIndex].id : "";
+            int archetype = StationCatalog.ArchetypeFor(theme, s.Features, MathUtil.Hash(Seed, s.SiteId));
+            return StationCatalog.Create(culture, archetype, StationCatalog.GradeFor(CityLevels.Level(s)));
+        }
+
+        public bool TryPurchaseCountryWork(string workId)
+        {
+            CountryWork work = Works.Get(workId);
+            if (work == null || !Works.IsAvailable(work) || Works.IsMaxed(work)) return false;
+            if (!TrySpend(Works.Cost(work))) return false;
+            Works.Raise(work);
+            UpgradesBought++;
+            UpgradePurchased?.Invoke(workId, -1);
+            Contracts.OnUpgrade(this);
             return true;
         }
 

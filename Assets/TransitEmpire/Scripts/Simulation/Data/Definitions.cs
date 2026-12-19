@@ -34,7 +34,21 @@ namespace TransitEmpire.Simulation
         public int rows = 3;
         public int homeColumn = 2;
         public int homeRow = 1;
+        /// <summary>The first atlas (5×3, home at 2,1): kept as the inner block so its countries and
+        /// their order never change.</summary>
+        public int legacyColumns = 5;
+        public int legacyRows = 3;
+        public int legacyHomeColumn = 2;
+        public int legacyHomeRow = 1;
         public List<string> regionNames = new List<string>();
+        /// <summary>Names for the countries beyond the first list.</summary>
+        public List<string> regionNamesExtra = new List<string>();
+        /// <summary>From this country id on, prices and station requirements grow more gently
+        /// (the outer ring of the atlas would otherwise be out of reach).</summary>
+        public int lateRegionFrom = 15;
+        public float lateCostGrowth = 2.3f;
+        public int lateStationsPerRegion = 14;
+        public float lateContinentCostPerRegion = 1.45f;
         /// <summary>Price of opening country #1; each further country costs costGrowth× more.</summary>
         public double baseCost = 2.5e10;
         public float costGrowth = 3.6f;
@@ -83,6 +97,9 @@ namespace TransitEmpire.Simulation
     [Serializable]
     public class ExplorationConfig
     {
+        /// <summary>From this city number on, each further city costs at most lateGrowth× the last (0 = off).</summary>
+        public int lateFrom = 160;
+        public double lateGrowth = 1.12;
         /// <summary>Cost of discovering city #2.</summary>
         public double baseCost = 5000;
         /// <summary>Initial growth factor between consecutive cities.</summary>
@@ -259,6 +276,55 @@ namespace TransitEmpire.Simulation
         public List<UpgradeEffectDefinition> effects = new List<UpgradeEffectDefinition>();
 
         [NonSerialized] public UpgradeScope ParsedScope;
+    }
+
+    /// <summary>A national work as written in country_works.json (expanded per country at runtime).</summary>
+    [Serializable]
+    public class WorkTemplate
+    {
+        public string id;
+        public string name;
+        public string description;
+        public string icon = "upgrade";
+        public int maxLevel = 1;
+        public double costFactor = 1;
+        public float costGrowth = 1f;
+        public List<UpgradeEffectDefinition> effects = new List<UpgradeEffectDefinition>();
+    }
+
+    [Serializable]
+    public class CultureWorks
+    {
+        /// <summary>Matches <see cref="Region.Style"/> (1 northern … 5 canal).</summary>
+        public int style;
+        public string name;
+        public List<WorkTemplate> works = new List<WorkTemplate>();
+        public WorkTemplate wonder;
+    }
+
+    [Serializable]
+    public class LandscapeWork
+    {
+        /// <summary>Matches <see cref="TerrainStyle.Name"/>.</summary>
+        public string terrain;
+        public WorkTemplate work;
+    }
+
+    [Serializable]
+    public class HomeWork
+    {
+        public WorkTemplate work;
+    }
+
+    /// <summary>National works: every country has its own, hidden until it is opened.</summary>
+    [Serializable]
+    public class CountryWorksConfig
+    {
+        /// <summary>Price of a work's first level as a share of its country's opening price.</summary>
+        public double costShare = 0.0016;
+        public List<CultureWorks> cultures = new List<CultureWorks>();
+        public List<LandscapeWork> landscapes = new List<LandscapeWork>();
+        public HomeWork home;
     }
 
     [Serializable]

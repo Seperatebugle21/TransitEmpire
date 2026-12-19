@@ -5,60 +5,74 @@ using TransitEmpire.Simulation;
 
 namespace TransitEmpire.Procedural
 {
+    /// <summary>A rendered fog mask and where it lies in the world.</summary>
+    public sealed class FogImage
+    {
+        public Image Image;
+        /// <summary>World position of the lower-left corner, and km per pixel.</summary>
+        public float X0, Y0, KmPerPx;
+        public float SpanX => Image.Width * KmPerPx;
+        public float SpanY => Image.Height * KmPerPx;
+    }
+
     /// <summary>
     /// Fog of war: a cold, deep mist over the unknown world. Inside opened countries, land on
     /// reachable continents shows faintly through it and every discovered city clears a soft,
     /// irregular pocket around itself. Countries that are not open yet (and the edge of the world
     /// beyond the atlas) lie under an opaque bank of mist that thickens gradually from their
-    /// border, so there is never a hard edge. Rebuilt only when the network changes.
+    /// border, so there is never a hard edge. The mask covers only the opened countries plus a
+    /// margin (the camera cannot go further), so it stays sharp however large the atlas grows.
+    /// Rendering is pure: it only reads the snapshots it is given, so it is safe on a worker thread.
     /// </summary>
     public sealed class FogRenderer
     {
         public const float RevealRadiusKm = 330f;
-        /// <summary>How far the mist extends beyond the atlas (km), so the world never ends in a hard edge.</summary>
+        /// <summary>How far the mist extends beyond the opened countries (km), so the view never ends in a hard edge.</summary>
         public const float MarginKm = 2400f;
         /// <summary>Distance over which the mist thickens into a locked country (km).</summary>
         public const float BorderFadeKm = 520f;
 
         private readonly WorldMap _map;
         private readonly Noise _edgeNoise;
-        public readonly int Width;
-        public readonly int Height;
-        /// <summary>World position of the fog image's lower-left corner and its scale.</summary>
-        public readonly float X0, Y0, KmPerPx;
-        private readonly float[] _reveal;
+        private readonly int _maxSide;
 
-        public FogRenderer(WorldMap map, int width = 512)
+        public FogRenderer(WorldMap map, int maxSide = 1024)
         {
             _map = map;
-            Width = width;
-            X0 = map.MinX - MarginKm;
-            Y0 = map.MinY - MarginKm;
-            float spanX = map.Width + MarginKm * 2f, spanY = map.Height + MarginKm * 2f;
-            Height = Math.Max(1, (int)Math.Round(width * spanY / spanX));
-            KmPerPx = spanX / width;
-            _reveal = new float[Width * Height];
+            _maxSide = Math.Max(64, maxSide);
             _edgeNoise = new Noise(MathUtil.Hash(map.Seed, 201));
         }
 
-        public float SpanX => Width * KmPerPx;
-        public float SpanY => Height * KmPerPx;
-
-        /// <summary>Renders the fog for the given stations, unlocked continents and opened countries.</summary>
-        public Image Render(IReadOnlyList<Station> stations, Func<int, bool> continentUnlocked, Func<int, bool> regionUnlocked = null)
+        /// <summary>
+        /// Renders the fog for the given stations, unlocked continents and opened countries
+        /// (pass snapshots: this may run on a worker thread).
+        /// </summary>
+        public FogImage Render(IReadOnlyList<Vec2> stations, ICollection<int> unlockedContinents, ICollection<int> openRegions)
         {
-            Array.Clear(_reveal, 0, _reveal.Length);
-            foreach (Station s in stations) Stamp(s.Position);
-
             var open = new List<Region>();
-            foreach (Region r in _map.Regions) if (r.Id == 0 || (regionUnlocked != null && regionUnlocked(r.Id))) open.Add(r);
-
-            var img = new Image(Width, Height);
-            Parallel.For(0, Height, y =>
+            foreach (Region r in _map.Regions) if (r.Id == 0 || (openRegions != null && openRegions.Contains(r.Id))) open.Add(r);
+            float minX = float.MaxValue, minY = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
+            foreach (Region r in open)
             {
-                for (int x = 0; x < Width; x++)
+                minX = Math.Min(minX, r.MinX); minY = Math.Min(minY, r.MinY);
+                maxX = Math.Max(maxX, r.MaxX); maxY = Math.Max(maxY, r.MaxY);
+            }
+            if (open.Count == 0) { minX = _map.MinX; minY = _map.MinY; maxX = _map.MaxX; maxY = _map.MaxY; }
+            float x0 = minX - MarginKm, y0 = minY - MarginKm;
+            float spanX = maxX - minX + MarginKm * 2f, spanY = maxY - minY + MarginKm * 2f;
+            float kmPerPx = Math.Max(spanX, spanY) / _maxSide;
+            int width = Math.Max(1, (int)Math.Ceiling(spanX / kmPerPx));
+            int height = Math.Max(1, (int)Math.Ceiling(spanY / kmPerPx));
+
+            var reveal = new float[width * height];
+            foreach (Vec2 s in stations) Stamp(reveal, width, height, x0, y0, kmPerPx, s);
+
+            var img = new Image(width, height);
+            Parallel.For(0, height, y =>
+            {
+                for (int x = 0; x < width; x++)
                 {
-                    var p = new Vec2(X0 + (x + 0.5f) * KmPerPx, Y0 + (y + 0.5f) * KmPerPx);
+                    var p = new Vec2(x0 + (x + 0.5f) * kmPerPx, y0 + (y + 0.5f) * kmPerPx);
                     float n = _edgeNoise.Fbm(p.x / 420f, p.y / 420f, 3);
                     // Distance into closed territory (0 inside an opened country).
                     float outside = open.Count == 0 ? 0f : float.MaxValue;
@@ -75,33 +89,33 @@ namespace TransitEmpire.Procedural
                     {
                         float e = _map.InBounds(p) ? _map.SampleElevation(p) : -1f;
                         int continent = e > _map.SeaLevel ? _map.ContinentAt(p) : -1;
-                        bool reachableLand = continent >= 0 && continentUnlocked(continent);
+                        bool reachableLand = continent >= 0 && unlockedContinents.Contains(continent);
                         float baseAlpha = reachableLand ? 0.62f : (e > _map.SeaLevel ? 0.8f : 0.86f);
                         baseAlpha = MathUtil.Clamp01(baseAlpha + n * 0.08f);
-                        float local = baseAlpha * (1f - _reveal[y * Width + x]);
+                        float local = baseAlpha * (1f - reveal[y * width + x]);
                         a = MathUtil.Lerp(local, 1f, closed);
                     }
                     Rgba c = Rgba.Lerp(Palette.FogDeep, Palette.Mist, 0.35f + n * 0.3f);
-                    img.Pixels[y * Width + x] = c.WithAlpha(a);
+                    img.Pixels[y * width + x] = c.WithAlpha(a);
                 }
             });
-            return img;
+            return new FogImage { Image = img, X0 = x0, Y0 = y0, KmPerPx = kmPerPx };
         }
 
-        private void Stamp(Vec2 center)
+        private void Stamp(float[] reveal, int width, int height, float ox, float oy, float kmPerPx, Vec2 center)
         {
             float r = RevealRadiusKm * 1.15f;
-            int x0 = Math.Max(0, (int)((center.x - r - X0) / KmPerPx)), x1 = Math.Min(Width - 1, (int)((center.x + r - X0) / KmPerPx));
-            int y0 = Math.Max(0, (int)((center.y - r - Y0) / KmPerPx)), y1 = Math.Min(Height - 1, (int)((center.y + r - Y0) / KmPerPx));
+            int x0 = Math.Max(0, (int)((center.x - r - ox) / kmPerPx)), x1 = Math.Min(width - 1, (int)((center.x + r - ox) / kmPerPx));
+            int y0 = Math.Max(0, (int)((center.y - r - oy) / kmPerPx)), y1 = Math.Min(height - 1, (int)((center.y + r - oy) / kmPerPx));
             for (int y = y0; y <= y1; y++)
             {
                 for (int x = x0; x <= x1; x++)
                 {
-                    var p = new Vec2(X0 + (x + 0.5f) * KmPerPx, Y0 + (y + 0.5f) * KmPerPx);
+                    var p = new Vec2(ox + (x + 0.5f) * kmPerPx, oy + (y + 0.5f) * kmPerPx);
                     float d = Vec2.Distance(p, center) + _edgeNoise.Fbm(p.x / 150f, p.y / 150f, 2) * 70f;
                     float v = MathUtil.SmoothStep(RevealRadiusKm, RevealRadiusKm * 0.45f, d);
-                    int i = y * Width + x;
-                    if (v > _reveal[i]) _reveal[i] = v;
+                    int i = y * width + x;
+                    if (v > reveal[i]) reveal[i] = v;
                 }
             }
         }

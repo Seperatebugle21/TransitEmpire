@@ -34,6 +34,7 @@ namespace TransitEmpire.Game
         private TrainLayer _trains;
         private AtmosphereLayer _atmosphere;
         private WaterLayer _water;
+        private SeaLifeLayer _seaLife;
         private WeatherLayer _weather;
 
         /// <summary>The weather currently shown over the map (for the HUD).</summary>
@@ -61,6 +62,40 @@ namespace TransitEmpire.Game
             ConfigureCamera();
             _cam.MinSize = DeepestZoom;
             _cam.Moved += () => _viewDirty = true;
+            _sim.WorldExtended += OnWorldExtended;
+        }
+
+        /// <summary>Countries were added to the atlas in the background: labels, previews and mist follow.</summary>
+        private void OnWorldExtended()
+        {
+            if (!IsBuilt) return;
+            _terrain.OnWorldExtended();
+            BuildContinentLabels();
+            PaintVisibleCountries();
+            RefreshFog();
+        }
+
+        /// <summary>Paints opened countries properly and their closed neighbours as soft previews.</summary>
+        private void PaintVisibleCountries()
+        {
+            WorldMap world = _sim.World;
+            foreach (Region r in world.Regions)
+            {
+                if (!r.Generated) continue;
+                if (_sim.Exploration.IsRegionUnlocked(r.Id))
+                {
+                    if (!_terrain.IsRegionPainted(r.Id)) StartCoroutine(_terrain.PaintRegion(r.Id));
+                    continue;
+                }
+                if (_terrain.IsRegionPreviewed(r.Id)) continue;
+                foreach (int open in _sim.Exploration.UnlockedRegions)
+                {
+                    Region o = world.Regions[open];
+                    if (Mathf.Abs(o.Column - r.Column) > 1 || Mathf.Abs(o.Row - r.Row) > 1) continue;
+                    StartCoroutine(_terrain.PaintRegion(r.Id, null, true));
+                    break;
+                }
+            }
         }
 
         /// <summary>Builds all map visuals; reports progress 0..1 for the loading screen.</summary>
@@ -86,6 +121,7 @@ namespace TransitEmpire.Game
             _atmosphere = new AtmosphereLayer(_content, _sprites, world, lowPower);
             _water = new WaterLayer(_content, _sprites, world);
             foreach (int r in open) yield return _water.Build(_sprites, world, lowPower ? 512 : 768, r);
+            _seaLife = new SeaLifeLayer(_content, _sprites, world, _sim.Exploration.IsPointInUnlockedRegion, lowPower);
             _weather = new WeatherLayer(_content, _sprites, lowPower);
             _routes = new RouteLayer(_content, _sprites);
             _stations = new StationLayer(_content, _sprites, _sim.Data);
@@ -102,13 +138,16 @@ namespace TransitEmpire.Game
             UpdateTowns(true);
             Sync();
             IsBuilt = true;
+            PaintVisibleCountries();
             progress?.Invoke(1f);
         }
 
+        /// <summary>Adds labels for continents that have none yet (more appear as the atlas grows).</summary>
         private void BuildContinentLabels()
         {
-            foreach (Continent c in _sim.World.Continents)
+            for (int i = _continentLabels.Count; i < _sim.World.Continents.Count; i++)
             {
+                Continent c = _sim.World.Continents[i];
                 TextMeshPro label = MapUtil.CreateLabel("Continent " + c.Name, _content, UiTheme.Condensed, MapSorting.ContinentLabels, 60f, UiTheme.Moonlight);
                 label.text = c.Name.ToUpperInvariant();
                 label.characterSpacing = 40f;
@@ -167,6 +206,7 @@ namespace TransitEmpire.Game
                     Level = level,
                     Seed = MathUtil.Hash(_sim.Seed, stations[i].Id, 0x70),
                     Angle = MainLineAngle(stations[i]),
+                    Style = _sim.World.RegionOfContinent(stations[i].ContinentId)?.Style ?? 0,
                 };
             }
             _terrain.SetTowns(towns);
@@ -191,10 +231,8 @@ namespace TransitEmpire.Game
             ConfigureCamera();
             _atmosphere.Area = _cam.Bounds;
             foreach (int r in _sim.Exploration.UnlockedRegions)
-            {
-                if (!_terrain.IsRegionPainted(r)) StartCoroutine(_terrain.PaintRegion(r));
                 StartCoroutine(_water.Build(_sprites, _sim.World, Application.isMobilePlatform ? 512 : 768, r));
-            }
+            PaintVisibleCountries();
             RefreshFog();
         }
 
@@ -242,6 +280,7 @@ namespace TransitEmpire.Game
             _trains.UpdateView(_cam, _sim, night);
             _atmosphere.UpdateView(_cam, night, Time.deltaTime, _sim.Clock.Hour);
             _water.UpdateView(_cam, night);
+            _seaLife.UpdateView(_cam, _sim.Network.Stations, night, Time.deltaTime);
             _weather.UpdateView(_cam, _sim, night, Time.deltaTime);
             _viewDirty = false;
         }
@@ -343,7 +382,11 @@ namespace TransitEmpire.Game
 
         public void RefreshFog() => _fog?.Refresh(this, _sim.Network.Stations, _sim.Exploration.IsUnlocked, _sim.Exploration.IsRegionUnlocked, 0.01f);
 
-        private void OnDestroy() => _terrain?.Dispose();
+        private void OnDestroy()
+        {
+            if (_sim != null) _sim.WorldExtended -= OnWorldExtended;
+            _terrain?.Dispose();
+        }
 
         /// <summary>Frames the whole explored network.</summary>
         public void FrameNetwork(bool animated)

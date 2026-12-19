@@ -165,10 +165,10 @@ namespace TransitEmpire.Game
 
             _next = UiFactory.Button("Next", _card, "Next", null, ButtonStyle.Primary, Advance);
             ((RectTransform)_next.transform).Place(new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-24f, 22f), new Vector2(200f, 66f));
-            _next.Label.fontSize = 26f;
+            TextScale.Size(_next.Label, 26f);
             UiButton skip = UiFactory.Button("Skip", _card, "Skip tutorial", null, ButtonStyle.Ghost, Skip);
             ((RectTransform)skip.transform).Place(new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(30f, 22f), new Vector2(230f, 66f));
-            skip.Label.fontSize = 22f;
+            TextScale.Size(skip.Label, 22f);
             skip.Sound = "close";
         }
 
@@ -207,7 +207,7 @@ namespace TransitEmpire.Game
             if (active && Sim.TutorialStep != _shownStep) Show(Sim.TutorialStep);
             if (active && step.Done != null && step.Done()) { Advance(); return; }
 
-            bool blocked = Game.Views.Transitioning || (!step?.AllowOverPopups ?? true) && Game.Ui.HasPopup;
+            bool blocked = Game.Views.Transitioning || StoryDirector.HoldsTutorial || (!step?.AllowOverPopups ?? true) && Game.Ui.HasPopup;
             float target = active && !blocked ? 1f : 0f;
             _alpha = Mathf.MoveTowards(_alpha, target, Time.unscaledDeltaTime * 4f);
             _group.alpha = _alpha;

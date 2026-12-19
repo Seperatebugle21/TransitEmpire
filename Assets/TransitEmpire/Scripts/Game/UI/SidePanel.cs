@@ -57,6 +57,8 @@ namespace TransitEmpire.Game
             Title.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(100f, -30f), new Vector2(Width - 220f, 52f));
             Subtitle = UiFactory.Caption("Subtitle", Sheet, "", 20f);
             Subtitle.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(102f, -82f), new Vector2(Width - 220f, 28f));
+            // Long subtitles (station, continent and building) shrink a little rather than being cut off.
+            TextScale.AutoSize(Subtitle, 14f, 20f);
             UiButton close = UiFactory.Button("Close", Sheet, null, "close", ButtonStyle.Icon, Close);
             ((RectTransform)close.transform).Place(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -24f), new Vector2(84f, 84f));
             close.Sound = "close";
@@ -142,6 +144,21 @@ namespace TransitEmpire.Game
             le.preferredHeight = 46f;
             t.alignment = TextAlignmentOptions.BottomLeft;
             return t.rectTransform;
+        }
+
+        /// <summary>A quiet line hinting at content that is still hidden (late-game items, other countries).</summary>
+        protected void Teaser(string text)
+        {
+            Image panel = UiFactory.Panel("Teaser", Content, new Color(1f, 1f, 1f, 0.025f), false);
+            RectTransform rt = (RectTransform)panel.transform.parent;
+            Height(rt, 96f);
+            Image icon = UiFactory.Icon("Icon", rt, "fog", 40f, UiTheme.TextMuted);
+            icon.rectTransform.Place(new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(30f, 0f), new Vector2(40f, 40f));
+            TextMeshProUGUI t = UiFactory.Text("Text", rt, text, 21f, FontWeight.Regular, UiTheme.TextMuted);
+            t.textWrappingMode = TextWrappingModes.Normal;
+            t.fontStyle = FontStyles.Italic;
+            t.rectTransform.Place(new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(96f, 0f), new Vector2(Width - 170f, 80f));
+            t.alignment = TextAlignmentOptions.Left;
         }
 
         protected void ClearContent()

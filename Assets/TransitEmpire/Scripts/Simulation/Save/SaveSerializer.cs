@@ -18,6 +18,10 @@ namespace TransitEmpire.Simulation
             NullValueHandling = NullValueHandling.Ignore,
             ObjectCreationHandling = ObjectCreationHandling.Replace,
             FloatFormatHandling = FloatFormatHandling.DefaultValue,
+            // Timestamps are stored as round-trip strings and must come back verbatim. Letting the
+            // reader turn them into DateTime values drops the zone, and the save then reads as
+            // device-local time.
+            DateParseHandling = DateParseHandling.None,
         };
 
         public static string Serialize(SaveData data) => JsonConvert.SerializeObject(data, Settings);
@@ -25,7 +29,10 @@ namespace TransitEmpire.Simulation
         public static SaveData Deserialize(string json)
         {
             if (string.IsNullOrWhiteSpace(json)) throw new FormatException("Empty save file.");
-            JObject root = JObject.Parse(json);
+            JObject root;
+            using (var text = new System.IO.StringReader(json))
+            using (var reader = new JsonTextReader(text) { DateParseHandling = DateParseHandling.None })
+                root = JObject.Load(reader);
             int version = root.Value<int?>("version") ?? 0;
             if (version > SaveData.CurrentVersion)
                 throw new FormatException($"Save version {version} is newer than this build supports ({SaveData.CurrentVersion}).");
@@ -46,6 +53,17 @@ namespace TransitEmpire.Simulation
                     case 0:
                         // Pre-release saves had no version field; nothing to transform.
                         break;
+                    case 1:
+                    {
+                        // Version 1 had the first atlas. Every foreign country it opened keeps the
+                        // land it was generated with; everything else may use the new generator.
+                        var legacy = new JArray();
+                        if (root["unlockedRegions"] is JArray opened)
+                            foreach (JToken t in opened)
+                                if (t.Type == JTokenType.Integer && (int)t > 0) legacy.Add((int)t);
+                        root["legacyRegions"] = legacy;
+                        break;
+                    }
                 }
                 v++;
             }

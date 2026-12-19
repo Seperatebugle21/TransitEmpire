@@ -47,6 +47,8 @@ namespace TransitEmpire.Game
 
             Game.Settings = SaveSystem.LoadSettings();
             Tweens.ReduceMotion = Game.Settings.reduceMotion;
+            TextScale.Set(TextScale.StepValue(Game.Settings.textSize));
+            Screen.sleepTimeout = Game.Settings.keepAwake ? SleepTimeout.NeverSleep : SleepTimeout.SystemSetting;
             Tweens.Ensure(gameObject);
             _sprites = new SpriteFactory();
             Game.Sprites = _sprites;
@@ -196,6 +198,8 @@ namespace TransitEmpire.Game
             session.Paused = false;
             ui.Loading.SetProgress(1f, "All aboard");
             ui.Loading.Hide();
+            // The story starts once the loading screen is gone (the prologue plays before the tutorial).
+            gameObject.AddComponent<StoryDirector>();
 
             if (offline.Earnings > 0) OfflinePopup.Show(offline.Earnings, offline.Seconds);
         }
@@ -217,7 +221,7 @@ namespace TransitEmpire.Game
                 return asset.text;
             }
             return GameData.FromText(Text("balance"), Text("themes"), Text("events"), Text("upgrades"), Text("city_names"),
-                Text("research"), Text("achievements"), Text("decisions"));
+                Text("research"), Text("achievements"), Text("decisions"), Text("country_works"), Text("story"));
         }
 
         /// <summary>Prestige: bank the legacy points, then start a new world that inherits them.</summary>

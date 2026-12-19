@@ -43,6 +43,12 @@ namespace TransitEmpire.Simulation
         /// <summary>Architecture style used by station dioramas (0 = home style).</summary>
         public int Style;
         public float TemperatureBias, MoistureBias;
+        /// <summary>Landscape character (null: the classic generator, used at home and for countries
+        /// opened by older versions).</summary>
+        public TerrainStyle Terrain;
+        /// <summary>False until the country's land has been generated (countries far from anything
+        /// the player has opened are generated later, when they come into view).</summary>
+        public bool Generated;
 
         public Vec2 Center => new Vec2((MinX + MaxX) * 0.5f, (MinY + MaxY) * 0.5f);
         public bool Contains(Vec2 p) => p.x >= MinX && p.x < MaxX && p.y >= MinY && p.y < MaxY;
@@ -86,6 +92,16 @@ namespace TransitEmpire.Simulation
         public float Strength;
     }
 
+    /// <summary>The terrain grid of one country of the atlas (see <see cref="WorldMap.Chunks"/>).</summary>
+    public sealed class GridChunk
+    {
+        public float[] Elevation, Moisture, Temperature, CoastDistance;
+        public byte[] ContinentIds;
+        public Biome[] Biomes;
+        /// <summary>Global id of the chunk's local continent 0.</summary>
+        public int ContinentBase;
+    }
+
     /// <summary>
     /// The generated planet. Terrain is stored on a coarse grid (one cell ≈ 20 km) that drives
     /// gameplay queries (land/water, continent membership, features) and is upsampled with extra
@@ -108,6 +124,7 @@ namespace TransitEmpire.Simulation
         public float CellSize;
         public float SeaLevel;
 
+        // Single-world storage (one generated country; also what WorldGenerator produces).
         public float[] Elevation;
         public float[] Moisture;
         public float[] Temperature;
@@ -117,6 +134,16 @@ namespace TransitEmpire.Simulation
         public float[] CoastDistance;
         /// <summary>True for land cells that belong to their continent's main landmass (sites only go there).</summary>
         public bool[] Mainland;
+
+        // Atlas storage: one chunk per country cell, row-major; null = not generated yet (open sea).
+        // When set, the single-world arrays above are unused and GridWidth/GridHeight are virtual.
+        public GridChunk[] Chunks;
+        public int ChunkCols, ChunkRows, ChunkW, ChunkH;
+        /// <summary>Generation state for countries not generated yet (null for a single world).</summary>
+        public AtlasState Atlas;
+        /// <summary>Countries generated so far: always ids 0 … GeneratedRegions-1.</summary>
+        public int GeneratedRegions;
+        private Region[] _regionGrid;
 
         public readonly List<Continent> Continents = new List<Continent>();
         public readonly List<CitySite> Sites = new List<CitySite>();
@@ -132,8 +159,24 @@ namespace TransitEmpire.Simulation
 
         public Region RegionAt(Vec2 p)
         {
+            if (_regionGrid != null && Chunks != null)
+            {
+                float cw = ChunkW * CellSize, ch = ChunkH * CellSize;
+                int col = (int)Math.Floor((p.x - MinX) / cw), row = (int)Math.Floor((p.y - MinY) / ch);
+                if (col < 0 || row < 0 || col >= ChunkCols || row >= ChunkRows) return null;
+                return _regionGrid[row * ChunkCols + col];
+            }
             foreach (Region r in Regions) if (r.Contains(p)) return r;
             return null;
+        }
+
+        /// <summary>Indexes the regions by grid cell for constant-time <see cref="RegionAt"/>.</summary>
+        public void IndexRegions()
+        {
+            if (Chunks == null) return;
+            _regionGrid = new Region[ChunkCols * ChunkRows];
+            foreach (Region r in Regions)
+                if (r.Column >= 0 && r.Row >= 0 && r.Column < ChunkCols && r.Row < ChunkRows) _regionGrid[r.Row * ChunkCols + r.Column] = r;
         }
 
         /// <summary>Fare and price multiplier of the country a continent belongs to.</summary>
@@ -147,9 +190,11 @@ namespace TransitEmpire.Simulation
 
         /// <summary>Bicubic (Catmull-Rom) elevation: smooth coastlines without grid artefacts.
         /// The renderer uses this exact function, so painted coasts match gameplay land checks.</summary>
-        public float SampleElevation(Vec2 p) => SampleBicubic(Elevation, p);
-        public float SampleMoisture(Vec2 p) => SampleGrid(Moisture, p);
-        public float SampleTemperature(Vec2 p) => SampleGrid(Temperature, p);
+        public float SampleElevation(Vec2 p) => SampleBicubic(FieldElevation, p);
+        public float SampleMoisture(Vec2 p) => SampleGrid(FieldMoisture, p);
+        public float SampleTemperature(Vec2 p) => SampleGrid(FieldTemperature, p);
+        /// <summary>Distance to the sea in grid cells (bilinear).</summary>
+        public float SampleCoastDistance(Vec2 p) => SampleGrid(FieldCoast, p);
 
         public bool IsLand(Vec2 p) => InBounds(p) && SampleElevation(p) > SeaLevel;
 
@@ -157,19 +202,53 @@ namespace TransitEmpire.Simulation
         {
             int gx = MathUtil.Clamp((int)Math.Floor(p.x / CellSize) + OriginCellX, 0, GridWidth - 1);
             int gy = MathUtil.Clamp((int)Math.Floor(p.y / CellSize) + OriginCellY, 0, GridHeight - 1);
-            byte id = ContinentIds[Index(gx, gy)];
-            return id == NoContinent ? -1 : id;
+            if (Chunks == null)
+            {
+                byte id = ContinentIds[Index(gx, gy)];
+                return id == NoContinent ? -1 : id;
+            }
+            GridChunk c = ChunkAt(gx, gy, out int local);
+            if (c == null) return -1;
+            byte lid = c.ContinentIds[local];
+            return lid == NoContinent ? -1 : c.ContinentBase + lid;
         }
 
         public Biome BiomeAt(Vec2 p)
         {
             int gx = MathUtil.Clamp((int)Math.Floor(p.x / CellSize) + OriginCellX, 0, GridWidth - 1);
             int gy = MathUtil.Clamp((int)Math.Floor(p.y / CellSize) + OriginCellY, 0, GridHeight - 1);
-            return Biomes[Index(gx, gy)];
+            if (Chunks == null) return Biomes[Index(gx, gy)];
+            GridChunk c = ChunkAt(gx, gy, out int local);
+            return c == null ? Biome.DeepOcean : c.Biomes[local];
+        }
+
+        /// <summary>The chunk holding a (clamped) grid cell, and the cell's index inside it.</summary>
+        private GridChunk ChunkAt(int gx, int gy, out int local)
+        {
+            int cx = gx / ChunkW, cy = gy / ChunkH;
+            local = (gy - cy * ChunkH) * ChunkW + gx - cx * ChunkW;
+            return Chunks[cy * ChunkCols + cx];
+        }
+
+        // Fields: 0 elevation, 1 moisture, 2 temperature, 3 coast distance. Values of a country not generated yet.
+        private const int FieldElevation = 0, FieldMoisture = 1, FieldTemperature = 2, FieldCoast = 3;
+        private static readonly float[] FieldDefault = { -0.6f, 0.6f, 0.5f, 0f };
+
+        private float[] FlatField(int f) =>
+            f == FieldElevation ? Elevation : (f == FieldMoisture ? Moisture : (f == FieldTemperature ? Temperature : CoastDistance));
+        private static float[] ChunkField(GridChunk c, int f) =>
+            f == FieldElevation ? c.Elevation : (f == FieldMoisture ? c.Moisture : (f == FieldTemperature ? c.Temperature : c.CoastDistance));
+
+        /// <summary>A field's value at a grid cell that is already clamped into the grid.</summary>
+        private float CellValue(int f, int gx, int gy)
+        {
+            if (Chunks == null) return FlatField(f)[gy * GridWidth + gx];
+            GridChunk c = ChunkAt(gx, gy, out int local);
+            return c == null ? FieldDefault[f] : ChunkField(c, f)[local];
         }
 
         /// <summary>Bilinear sample of a grid field at a world position (km).</summary>
-        public float SampleGrid(float[] field, Vec2 p)
+        private float SampleGrid(int f, Vec2 p)
         {
             float fx = p.x / CellSize - 0.5f;
             float fy = p.y / CellSize - 0.5f;
@@ -184,14 +263,14 @@ namespace TransitEmpire.Simulation
             int y1 = MathUtil.Clamp(y0 + 1, 0, GridHeight - 1);
             x0 = MathUtil.Clamp(x0, 0, GridWidth - 1);
             y0 = MathUtil.Clamp(y0, 0, GridHeight - 1);
-            float a = field[y0 * GridWidth + x0];
-            float b = field[y0 * GridWidth + x1];
-            float c = field[y1 * GridWidth + x0];
-            float d = field[y1 * GridWidth + x1];
+            float a = CellValue(f, x0, y0);
+            float b = CellValue(f, x1, y0);
+            float c = CellValue(f, x0, y1);
+            float d = CellValue(f, x1, y1);
             return MathUtil.Lerp(MathUtil.Lerp(a, b, tx), MathUtil.Lerp(c, d, tx), ty);
         }
 
-        public float SampleBicubic(float[] field, Vec2 p)
+        private float SampleBicubic(int f, Vec2 p)
         {
             float fx = p.x / CellSize - 0.5f;
             float fy = p.y / CellSize - 0.5f;
@@ -200,15 +279,49 @@ namespace TransitEmpire.Simulation
             float tx = fx - xi, ty = fy - yi;
             xi += OriginCellX;
             yi += OriginCellY;
+            int xa = MathUtil.Clamp(xi - 1, 0, GridWidth - 1), xb = MathUtil.Clamp(xi + 2, 0, GridWidth - 1);
+            int ya = MathUtil.Clamp(yi - 1, 0, GridHeight - 1), yb = MathUtil.Clamp(yi + 2, 0, GridHeight - 1);
+
+            // Fast path: the 4×4 footprint lies in one array (always true for a single world).
+            float[] field = null;
+            int stride = GridWidth, baseX = 0, baseY = 0;
+            if (Chunks == null) field = FlatField(f);
+            else
+            {
+                int cx = xa / ChunkW, cy = ya / ChunkH;
+                if (xb / ChunkW == cx && yb / ChunkH == cy)
+                {
+                    GridChunk chunk = Chunks[cy * ChunkCols + cx];
+                    if (chunk == null) return FieldDefault[f];
+                    field = ChunkField(chunk, f);
+                    stride = ChunkW;
+                    baseX = cx * ChunkW;
+                    baseY = cy * ChunkH;
+                }
+            }
+
             float result = 0f;
             for (int j = -1; j <= 2; j++)
             {
                 int y = MathUtil.Clamp(yi + j, 0, GridHeight - 1);
-                int row = y * GridWidth;
-                float r0 = field[row + MathUtil.Clamp(xi - 1, 0, GridWidth - 1)];
-                float r1 = field[row + MathUtil.Clamp(xi, 0, GridWidth - 1)];
-                float r2 = field[row + MathUtil.Clamp(xi + 1, 0, GridWidth - 1)];
-                float r3 = field[row + MathUtil.Clamp(xi + 2, 0, GridWidth - 1)];
+                int x0 = MathUtil.Clamp(xi - 1, 0, GridWidth - 1), x1 = MathUtil.Clamp(xi, 0, GridWidth - 1);
+                int x2 = MathUtil.Clamp(xi + 1, 0, GridWidth - 1), x3 = MathUtil.Clamp(xi + 2, 0, GridWidth - 1);
+                float r0, r1, r2, r3;
+                if (field != null)
+                {
+                    int row = (y - baseY) * stride - baseX;
+                    r0 = field[row + x0];
+                    r1 = field[row + x1];
+                    r2 = field[row + x2];
+                    r3 = field[row + x3];
+                }
+                else
+                {
+                    r0 = CellValue(f, x0, y);
+                    r1 = CellValue(f, x1, y);
+                    r2 = CellValue(f, x2, y);
+                    r3 = CellValue(f, x3, y);
+                }
                 float v = CatmullRom(r0, r1, r2, r3, tx);
                 result += v * CatmullRomWeight(j, ty);
             }

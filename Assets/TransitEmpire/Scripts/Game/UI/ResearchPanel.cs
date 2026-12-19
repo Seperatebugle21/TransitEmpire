@@ -70,14 +70,22 @@ namespace TransitEmpire.Game
             hint.textWrappingMode = TextWrappingModes.Normal;
             Height(hint, 56f);
 
-            int maxTier = 0;
+            // Research that needs countries the player has not reached yet stays out of sight;
+            // a single line hints that the tree continues beyond the mist.
+            int maxTier = 0, hidden = 0;
             foreach (ResearchDefinition r in sim.Data.Research) maxTier = Mathf.Max(maxTier, r.tier);
             for (int tier = 0; tier <= maxTier; tier++)
             {
-                Section(tier < Eras.Length ? Eras[tier] : $"Era {tier + 1}");
+                bool header = false;
                 for (int i = 0; i < sim.Data.Research.Count; i++)
-                    if (sim.Data.Research[i].tier == tier) _rows.Add(CreateRow(i));
+                {
+                    if (sim.Data.Research[i].tier != tier) continue;
+                    if (!sim.Research.IsDone(i) && sim.Data.Research[i].requiresRegions > sim.ForeignCountries) { hidden++; continue; }
+                    if (!header) { Section(tier < Eras.Length ? Eras[tier] : $"Era {tier + 1}"); header = true; }
+                    _rows.Add(CreateRow(i));
+                }
             }
+            if (hidden > 0) Teaser(hidden == 1 ? "One more field of study waits in lands beyond the mist." : $"{hidden} more fields of study wait in lands beyond the mist.");
             _tick = 0f;
             Tick();
         }
@@ -131,7 +139,7 @@ namespace TransitEmpire.Game
                     if (Game.Sim.Research.Select(captured)) Refresh();
                 });
                 ((RectTransform)start.transform).Place(new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-20f, 16f), new Vector2(190f, 60f));
-                start.Label.fontSize = 24f;
+                TextScale.Size(start.Label, 24f);
             }
             else if (!done)
             {

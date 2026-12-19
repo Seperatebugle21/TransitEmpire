@@ -10,7 +10,7 @@ namespace TransitEmpire.Procedural
     {
         public const int SampleRate = 44100;
 
-        public static readonly string[] All = { "tap", "open", "close", "purchase", "discover", "event", "event_bad", "vip", "coin", "horn", "error", "whoosh" };
+        public static readonly string[] All = { "tap", "open", "close", "purchase", "discover", "event", "event_bad", "vip", "coin", "horn", "error", "whoosh", "fanfare", "page" };
 
         public static float[] Generate(string id)
         {
@@ -28,6 +28,10 @@ namespace TransitEmpire.Procedural
                 case "horn": return Finish(Horn(), 0.5f, 0.6f);
                 case "error": return Finish(Mallet(0.18f, 220f, 0.6f), 0.2f, 0.5f);
                 case "whoosh": return Finish(Whoosh(), 0.3f, 0.5f);
+                // A slow rising chord for wonders and chapters of the story.
+                case "fanfare": return Finish(Bells(new[] { 62f, 66f, 69f, 74f, 78f }, 0.14f, 2.8f, 0.42f), 0.6f, 0.6f);
+                // A soft turn of paper between story pages.
+                case "page": return Finish(Sweep(0.32f, 1500f, 520f, 0.1f), 0.3f, 0.3f);
                 default: return new float[1];
             }
         }

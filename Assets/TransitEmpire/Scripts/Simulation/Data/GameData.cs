@@ -20,6 +20,10 @@ namespace TransitEmpire.Simulation
         public IReadOnlyList<AchievementDefinition> Achievements => _achievements;
         public IReadOnlyList<DecisionDefinition> Decisions => _decisions;
         public IReadOnlyList<PassengerTypeDefinition> PassengerTypes => Balance.passengers.types;
+        /// <summary>National works per culture and landscape (empty when the file is absent).</summary>
+        public CountryWorksConfig CountryWorks { get; private set; } = new CountryWorksConfig();
+        /// <summary>The story: chapters, their triggers and their pages (empty when the file is absent).</summary>
+        public StoryDefinition Story { get; private set; } = new StoryDefinition();
 
         private List<ThemeDefinition> _themes;
         private List<EventDefinition> _events;
@@ -37,7 +41,8 @@ namespace TransitEmpire.Simulation
         public int VipTypeIndex { get; private set; } = -1;
 
         public static GameData FromText(string balanceJson, string themesJson, string eventsJson, string upgradesJson, string cityNamesText,
-            string researchJson = null, string achievementsJson = null, string decisionsJson = null)
+            string researchJson = null, string achievementsJson = null, string decisionsJson = null,
+            string countryWorksJson = null, string storyJson = null)
         {
             var settings = new JsonSerializerSettings
             {
@@ -58,6 +63,10 @@ namespace TransitEmpire.Simulation
                 _decisions = string.IsNullOrEmpty(decisionsJson) ? new List<DecisionDefinition>()
                     : JsonConvert.DeserializeObject<List<DecisionDefinition>>(decisionsJson, settings) ?? new List<DecisionDefinition>(),
             };
+            if (!string.IsNullOrEmpty(countryWorksJson))
+                data.CountryWorks = JsonConvert.DeserializeObject<CountryWorksConfig>(countryWorksJson, settings) ?? new CountryWorksConfig();
+            if (!string.IsNullOrEmpty(storyJson))
+                data.Story = JsonConvert.DeserializeObject<StoryDefinition>(storyJson, settings) ?? new StoryDefinition();
             data.BuildIndices();
             return data;
         }

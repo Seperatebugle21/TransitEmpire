@@ -1,0 +1,380 @@
+{
+  "title": "The Long Dusk",
+  "cast": [
+    {
+      "name": "Ada Wren",
+      "role": "Your grandmother, who founded the company",
+      "bio": "Kept the first lamp lit, then spent her last years walking the mist in search of the Meridian.",
+      "chapter": "prologue"
+    },
+    {
+      "name": "Small Hours",
+      "role": "The company's first engine",
+      "bio": "Older than she looks and braver than she sounds. Her headlamp goes where the maps stop.",
+      "chapter": "prologue"
+    },
+    {
+      "name": "Tobias Marrow",
+      "role": "Stationmaster of the first station",
+      "bio": "Has sold tickets under the same lamp for forty years, and remembers everyone who ever bought one.",
+      "chapter": "two_lamps"
+    },
+    {
+      "name": "Oskar Vale",
+      "role": "Ferryman of the strait",
+      "bio": "Sailed the mist blind for twenty years before anyone needed carrying.",
+      "chapter": "across_the_water"
+    },
+    {
+      "name": "Mira Hale",
+      "role": "Engineer",
+      "bio": "Her father wired Ada's first signal box. She means to wire everything else.",
+      "chapter": "iron_wire"
+    },
+    {
+      "name": "Ilse Vantongeren",
+      "role": "Cartographer",
+      "bio": "The first to draw the mist as a shore instead of an edge.",
+      "chapter": "the_cartographer"
+    },
+    {
+      "name": "The voice on the wire",
+      "role": "Keeper of the lanterns beyond the border",
+      "bio": "Lit a lantern in every window for thirty years, in case someone came.",
+      "chapter": "the_cartographer"
+    }
+  ],
+  "chapters": [
+    {
+      "id": "prologue",
+      "kicker": "Prologue",
+      "title": "The Long Dusk",
+      "trigger": "start",
+      "summary": "A letter, a lamp and an old engine called Small Hours.",
+      "pages": [
+        {
+          "scene": "dusk_plain",
+          "text": "Nobody alive remembers a sunrise. The sky has hung at the edge of evening for longer than the oldest almanac."
+        },
+        {
+          "scene": "dusk_plain",
+          "text": "And with the dusk came the Grey: a cold mist that settles over roads and rivers until towns forget the way to one another."
+        },
+        {
+          "scene": "station_lamp",
+          "text": "Only where a lamp is kept burning, and a train still runs, does the mist draw back."
+        },
+        {
+          "scene": "letter",
+          "speaker": "Ada Wren",
+          "text": "If you are reading this, the company is yours. It is not much: one station, one lamp, one engine. Light the line anyway."
+        },
+        {
+          "scene": "locomotive",
+          "speaker": "Ada Wren",
+          "text": "Her name is Small Hours. She is older than she looks and braver than she sounds. Take her somewhere the lights went out."
+        }
+      ]
+    },
+    {
+      "id": "two_lamps",
+      "kicker": "Chapter I",
+      "title": "Two Lamps",
+      "trigger": "stations",
+      "value": 2,
+      "summary": "The first line, and a town that had been forgotten.",
+      "rewardMinutesOfIncome": 2,
+      "pages": [
+        {
+          "scene": "two_towns",
+          "text": "The rails ran out into the Grey, and on the far side there was a town. Its people had not seen a stranger in eleven years."
+        },
+        {
+          "scene": "station_lamp",
+          "speaker": "Tobias Marrow, stationmaster",
+          "text": "Two lamps, then. Your grandmother started with two as well. Said it was the second one that mattered: the first only proves you are alone."
+        }
+      ]
+    },
+    {
+      "id": "the_ledger",
+      "kicker": "Chapter II",
+      "title": "The Ledger",
+      "trigger": "stations",
+      "value": 5,
+      "summary": "Ada's ledger, and a word written in its margins.",
+      "rewardMinutesOfIncome": 2,
+      "pages": [
+        {
+          "scene": "ledger",
+          "text": "In the station safe, under forty years of tickets, lay Ada's ledger. Fares, coal, wages, and in the margins, the same word again and again."
+        },
+        {
+          "scene": "ledger",
+          "speaker": "Ada Wren",
+          "text": "Meridian. They say a line once ran all the way around the world. They say that while trains ran on it, the sun kept rising."
+        },
+        {
+          "scene": "station_lamp",
+          "speaker": "Tobias Marrow",
+          "text": "She went looking for it, you know. Came back with a cough and a map she would not show anyone. Then she went again."
+        }
+      ]
+    },
+    {
+      "id": "passengers",
+      "kicker": "Chapter III",
+      "title": "Passengers",
+      "trigger": "stations",
+      "value": 10,
+      "summary": "People who had lost each other in the mist.",
+      "rewardMinutesOfIncome": 3,
+      "pages": [
+        {
+          "scene": "platform_crowd",
+          "text": "On a wet platform an old woman held up a photograph to every arriving train. On the ninth, a man stepped down and said her name."
+        },
+        {
+          "scene": "platform_crowd",
+          "text": "The Grey does not kill. It only makes people stop looking for each other. Every new line is a reason to start looking again."
+        }
+      ]
+    },
+    {
+      "id": "across_the_water",
+      "kicker": "Chapter IV",
+      "title": "Across the Water",
+      "trigger": "continents",
+      "value": 2,
+      "summary": "Oskar the ferryman, and the first crossing.",
+      "rewardMinutesOfIncome": 3,
+      "pages": [
+        {
+          "scene": "ferry",
+          "speaker": "Oskar Vale, ferryman",
+          "text": "Mist is worse on the water. It drinks the lamplight. I have sailed this strait blind for twenty years, but I have never had anyone to carry."
+        },
+        {
+          "scene": "ferry",
+          "text": "On the far shore the lighthouse had been dark so long that birds nested in the lamp. Oskar climbed up and lit it himself."
+        },
+        {
+          "scene": "two_towns",
+          "speaker": "Oskar Vale",
+          "text": "Your grandmother crossed with me once. She said the Meridian would not be found on one shore. Seems she was right about most things."
+        }
+      ]
+    },
+    {
+      "id": "iron_wire",
+      "kicker": "Chapter V",
+      "title": "Iron Wire",
+      "trigger": "research",
+      "key": "electrification",
+      "summary": "Mira Hale, and lamps that never need tending.",
+      "rewardMinutesOfIncome": 4,
+      "pages": [
+        {
+          "scene": "wires",
+          "speaker": "Mira Hale, engineer",
+          "text": "Oil lamps go out. Somebody forgets, somebody gets tired, somebody dies. Wire does not forget. Give me copper and I will give you a light that stays."
+        },
+        {
+          "scene": "wires",
+          "text": "The first electric line hummed into life at dusk, which is to say, at every hour. Along its length the Grey thinned to a breath."
+        },
+        {
+          "scene": "letter",
+          "speaker": "Ada Wren",
+          "text": "Mira's father wired my first signal box. Tell her the lamps she lights are the ones I could not keep."
+        }
+      ]
+    },
+    {
+      "id": "the_cartographer",
+      "kicker": "Chapter VI",
+      "title": "The Cartographer",
+      "trigger": "continents",
+      "value": 4,
+      "summary": "A map of the mist, and a voice on the wire.",
+      "rewardMinutesOfIncome": 4,
+      "pages": [
+        {
+          "scene": "map_table",
+          "speaker": "Ilse Vantongeren, cartographer",
+          "text": "Everyone draws the mist as the edge of the world. It is not. Look: it has a shape. It has shores. Something is on the other side."
+        },
+        {
+          "scene": "wires",
+          "text": "That night the telegraph at the last station clicked on its own. A message, slow and careful, from somewhere no line reached."
+        },
+        {
+          "scene": "map_table",
+          "speaker": "A voice on the wire",
+          "text": "IS ANYONE STILL RUNNING TRAINS. WE KEEP THE LAMPS LIT HERE. WE DO NOT KNOW FOR HOW LONG."
+        }
+      ]
+    },
+    {
+      "id": "beyond_the_edge",
+      "kicker": "Chapter VII",
+      "title": "Beyond the Edge",
+      "trigger": "regions",
+      "value": 2,
+      "summary": "Another country, and the people who kept its lanterns.",
+      "rewardMinutesOfIncome": 5,
+      "pages": [
+        {
+          "scene": "border",
+          "text": "There was a border post where the mist was thickest. The barrier was down and rusted shut. Small Hours pushed it aside."
+        },
+        {
+          "scene": "border",
+          "text": "Beyond lay a whole country whose railway had been abandoned. But in every window of every town, a lantern was burning."
+        },
+        {
+          "scene": "platform_crowd",
+          "speaker": "The voice on the wire, in person",
+          "text": "We lit them every night for thirty years in case someone came. You are very late. Come in out of the cold."
+        }
+      ]
+    },
+    {
+      "id": "the_meridian",
+      "kicker": "Chapter VIII",
+      "title": "The Meridian",
+      "trigger": "regions",
+      "value": 3,
+      "summary": "The first stone of the line around the world.",
+      "rewardMinutesOfIncome": 5,
+      "pages": [
+        {
+          "scene": "meridian_stone",
+          "text": "In a field beyond the second border stood a stone taller than a man, cut with a single straight groove. Beside it, under the grass, ran a rail."
+        },
+        {
+          "scene": "meridian_stone",
+          "speaker": "Ilse Vantongeren",
+          "text": "It runs due east and due west, and it does not bend for mountains. Whoever built it meant it to close the circle."
+        },
+        {
+          "scene": "letter",
+          "speaker": "Ada Wren",
+          "text": "If you have found the first stone, you have come further than anyone but me. Do not follow my footsteps. Follow the rail."
+        }
+      ]
+    },
+    {
+      "id": "adas_road",
+      "kicker": "Chapter IX",
+      "title": "Ada's Road",
+      "trigger": "regions",
+      "value": 5,
+      "summary": "Where Ada Wren stopped, and why.",
+      "rewardMinutesOfIncome": 6,
+      "pages": [
+        {
+          "scene": "camp",
+          "text": "Her camp was still there, by a halt with no name. A tent, a stove, a lamp with its glass polished clean. Someone had kept it burning."
+        },
+        {
+          "scene": "camp",
+          "text": "The villagers said an old woman had walked in out of the mist one winter and stayed. She tended the lamp until she could not. They kept it for her after."
+        },
+        {
+          "scene": "letter",
+          "speaker": "Ada Wren",
+          "text": "I never found the end of the Meridian. I found a town that had nobody to keep its light. That seemed the more urgent thing. You will understand."
+        }
+      ]
+    },
+    {
+      "id": "many_flags",
+      "kicker": "Chapter X",
+      "title": "Many Flags",
+      "trigger": "regions",
+      "value": 8,
+      "summary": "An alliance of lamps.",
+      "rewardMinutesOfIncome": 6,
+      "pages": [
+        {
+          "scene": "flags",
+          "text": "Eight countries now, and eight languages on the departure boards. Nobody agreed on anything except the timetable."
+        },
+        {
+          "scene": "flags",
+          "speaker": "Mira Hale",
+          "text": "The Grey is drawing back from the sea lanes. Oskar says he can see the far shore on a clear night. He wept. He will deny it."
+        }
+      ]
+    },
+    {
+      "id": "heart_of_the_grey",
+      "kicker": "Chapter XI",
+      "title": "The Heart of the Grey",
+      "trigger": "regions",
+      "value": 12,
+      "summary": "Where the mist is born.",
+      "rewardMinutesOfIncome": 8,
+      "pages": [
+        {
+          "scene": "heart_grey",
+          "text": "At the centre of the atlas the mist stood up like a wall. The headlamp of Small Hours went into it a long way and did not come out the other side."
+        },
+        {
+          "scene": "heart_grey",
+          "speaker": "Ilse Vantongeren",
+          "text": "There is nothing in there. No monster, no storm. Only the places people stopped travelling to. The Grey is not a thing. It is an absence."
+        },
+        {
+          "scene": "two_towns",
+          "text": "So the cure was never a weapon. It was a timetable. A train every hour, to everywhere, for as long as it takes."
+        }
+      ]
+    },
+    {
+      "id": "the_far_stations",
+      "kicker": "Chapter XII",
+      "title": "The Far Stations",
+      "trigger": "regions",
+      "value": 20,
+      "summary": "The Meridian, nearly closed.",
+      "rewardMinutesOfIncome": 10,
+      "pages": [
+        {
+          "scene": "meridian_stone",
+          "text": "Stone after stone, country after country, the Meridian came back out of the grass. Only one stretch of the circle remained dark."
+        },
+        {
+          "scene": "station_lamp",
+          "speaker": "Tobias Marrow",
+          "text": "I am too old to see it closed, probably. Doesn't matter. I saw two lamps become a thousand. That will do me."
+        }
+      ]
+    },
+    {
+      "id": "first_light",
+      "kicker": "Epilogue",
+      "title": "First Light",
+      "trigger": "regions",
+      "value": 30,
+      "summary": "The circle closes.",
+      "rewardMinutesOfIncome": 15,
+      "pages": [
+        {
+          "scene": "heart_grey",
+          "text": "The last rail was laid in the dark like all the others. The first train ran at the hour that had no name."
+        },
+        {
+          "scene": "dawn",
+          "text": "And at the eastern end of the line, very faintly, the sky began to change colour."
+        },
+        {
+          "scene": "dawn",
+          "speaker": "Ada Wren, the last page of the ledger",
+          "text": "It will not stay. Dawn never did. But it will come back every morning now, as long as someone keeps the trains running. Keep them running."
+        }
+      ]
+    }
+  ]
+}

@@ -16,6 +16,7 @@ namespace TransitEmpire.Verify
             t.Add(("Home country is bit-identical to the classic world", HomeIdentical));
             t.Add(("Old saves load with identical stations and lines", OldSaveCompatible));
             t.Add(("Atlas is 10x larger with unique, consistent ids", AtlasShape));
+            t.Add(("Countries are generated lazily, in order, identically", LazyGeneration));
             t.Add(("Countries open only after serious progress", CountriesOpen));
         }
 
@@ -134,10 +135,16 @@ namespace TransitEmpire.Verify
             GameData d = TestData.Load();
             WorldMap classic = WorldGenerator.Generate(77, d.Balance.world, d.Balance.continentNames);
             WorldMap atlas = AtlasGenerator.Generate(77, d.Balance.world, d.Balance.atlas, d.Balance.continentNames);
+            var sw = Stopwatch.StartNew();
+            AtlasGenerator.EnsureThrough(atlas, atlas.Regions.Count - 1);
+            Console.WriteLine($"        whole atlas: {atlas.Regions.Count} countries, {atlas.Continents.Count} continents, {atlas.Sites.Count} sites ({sw.ElapsedMilliseconds} ms)");
             float ratio = atlas.Width * atlas.Height / (classic.Width * classic.Height);
-            Assert.True(ratio >= 10f, $"Atlas must be at least 10x the classic map (is {ratio:0.0}x)");
-            Assert.True(atlas.Regions.Count >= 10, "At least ten countries");
-            Assert.True(atlas.Continents.Count < 255, "Continent ids fit the grid");
+            Assert.True(ratio >= 40f, $"Atlas must be at least 40x the classic map (is {ratio:0.0}x)");
+            Assert.True(atlas.Regions.Count >= 40, "At least forty countries");
+            var styles = new HashSet<string>();
+            foreach (Region r in atlas.Regions) if (r.Terrain != null) styles.Add(r.Terrain.Name);
+            Assert.True(styles.Count >= 7, $"Countries differ in character ({styles.Count} landscape styles)");
+            Assert.True(atlas.Regions[0].Terrain == null, "Home keeps the classic generator");
             var names = new HashSet<string>();
             for (int i = 0; i < atlas.Sites.Count; i++)
             {
@@ -150,6 +157,7 @@ namespace TransitEmpire.Verify
             foreach (Continent c in atlas.Continents)
             {
                 Assert.True(names.Add(c.Name), $"Continent name {c.Name} is unique");
+                Assert.True(c.SiteIds.Count >= 4, $"Continent {c.Name} ({atlas.Regions[c.RegionId].Terrain?.Name}) has room for cities ({c.SiteIds.Count} sites)");
                 Assert.Equal(c.Id, atlas.ContinentAt(atlas.Sites[c.SiteIds[0]].Position), "Grid continent ids match");
             }
             var regionNames = new HashSet<string>();
@@ -162,6 +170,51 @@ namespace TransitEmpire.Verify
                 if (i > 0) Assert.True(r.Wealth > atlas.Regions[i - 1].Wealth, "Countries further out are wealthier");
             }
             Assert.Equal(1f, atlas.Regions[0].Wealth, "Home wealth is neutral");
+        }
+
+        private static void LazyGeneration()
+        {
+            GameData d = TestData.Load();
+            WorldMap lazy = AtlasGenerator.Generate(31337, d.Balance.world, d.Balance.atlas, d.Balance.continentNames);
+            Assert.True(lazy.GeneratedRegions < lazy.Regions.Count / 2, $"A new atlas generates only what is near home ({lazy.GeneratedRegions})");
+            Assert.True(lazy.Regions[1].Generated, "The next country to open is ready");
+            foreach (Region n in lazy.Regions)
+                if (Math.Abs(n.Column - lazy.Regions[0].Column) <= 1 && Math.Abs(n.Row - lazy.Regions[0].Row) <= 1)
+                    Assert.True(n.Generated, "Neighbours of home are generated (seen through the mist)");
+
+            // Generating the rest later (here: on worker threads, attached in order) gives exactly
+            // the atlas that generating everything at once gives.
+            WorldMap all = AtlasGenerator.Generate(31337, d.Balance.world, d.Balance.atlas, d.Balance.continentNames);
+            AtlasGenerator.EnsureThrough(all, all.Regions.Count - 1);
+            WorldMap[] data = AtlasGenerator.GenerateData(lazy, lazy.GeneratedRegions, 20);
+            int from = lazy.GeneratedRegions;
+            for (int i = 0; i < data.Length; i++) AtlasGenerator.Attach(lazy, from + i, data[i]);
+            AtlasGenerator.EnsureThrough(lazy, lazy.Regions.Count - 1);
+            Assert.Equal(all.Sites.Count, lazy.Sites.Count, "Same sites");
+            Assert.Equal(all.Continents.Count, lazy.Continents.Count, "Same continents");
+            for (int i = 0; i < all.Sites.Count; i++)
+                Assert.True(all.Sites[i].Position.x == lazy.Sites[i].Position.x && all.Sites[i].Position.y == lazy.Sites[i].Position.y, "Same site positions");
+            for (int i = 0; i < all.Continents.Count; i++) Assert.Equal(all.Continents[i].Name, lazy.Continents[i].Name, "Same continent names");
+            var rng = new Rng(5);
+            for (int i = 0; i < 4000; i++)
+            {
+                var p = new Vec2(rng.Range(all.MinX, all.MaxX), rng.Range(all.MinY, all.MaxY));
+                Assert.True(all.SampleElevation(p) == lazy.SampleElevation(p), "Same terrain");
+                Assert.Equal(all.ContinentAt(p), lazy.ContinentAt(p), "Same continent lookup");
+            }
+            bool threw = false;
+            try { AtlasGenerator.Attach(lazy, 3, data[0]); } catch (InvalidOperationException) { threw = true; }
+            Assert.True(threw, "Countries can only be attached in order");
+
+            // The first atlas's countries keep their place and order inside the bigger one.
+            var old = new AtlasConfig();
+            List<(int col, int row)> legacy = AtlasGenerator.LegacyOrder(31337, old.columns, old.rows, old.homeColumn, old.homeRow);
+            List<(int col, int row)> now = AtlasGenerator.UnlockOrder(31337, d.Balance.atlas);
+            for (int i = 0; i < legacy.Count; i++)
+            {
+                Assert.Equal(legacy[i].col - old.homeColumn, now[i].col - d.Balance.atlas.homeColumn, "Country keeps its column relative to home");
+                Assert.Equal(legacy[i].row - old.homeRow, now[i].row - d.Balance.atlas.homeRow, "Country keeps its row relative to home");
+            }
         }
 
         private static void CountriesOpen()

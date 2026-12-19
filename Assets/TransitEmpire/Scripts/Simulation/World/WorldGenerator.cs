@@ -32,7 +32,7 @@ namespace TransitEmpire.Simulation
         /// or wetter/drier; with both at zero the result is exactly the classic single world.
         /// </summary>
         public static WorldMap Generate(int seed, WorldConfig cfg, IReadOnlyList<string> continentNames,
-            float temperatureBias = 0f, float moistureBias = 0f)
+            float temperatureBias = 0f, float moistureBias = 0f, TerrainStyle style = null)
         {
             var map = new WorldMap
             {
@@ -53,16 +53,17 @@ namespace TransitEmpire.Simulation
             map.CoastDistance = new float[cellCount];
 
             var rng = new Rng(MathUtil.Hash(seed, 0x51A7));
-            List<ContinentShape> shapes = PlaceContinents(map, cfg, rng);
-            ShapeTerrain(map, shapes, seed);
-            for (int pass = 0; pass < 4 && GrowSmallContinents(map, shapes); pass++) ShapeTerrain(map, shapes, seed);
+            List<ContinentShape> shapes = PlaceContinents(map, cfg, rng, style);
+            List<Vec2> cones = style != null && style.Volcanoes > 0 ? PlaceCones(shapes, style.Volcanoes, seed) : null;
+            ShapeTerrain(map, shapes, seed, style, cones);
+            for (int pass = 0; pass < 4 && GrowSmallContinents(map, shapes); pass++) ShapeTerrain(map, shapes, seed, style, cones);
             ComputeCoastDistance(map);
             ComputeMainland(map);
             ComputeClimate(map, shapes, seed, temperatureBias, moistureBias);
             AssignBiomes(map);
             TraceRivers(map, new Rng(MathUtil.Hash(seed, 0x2177)));
             BuildContinents(map, shapes, continentNames, new Rng(MathUtil.Hash(seed, 0x0C0A)));
-            PlaceSites(map, cfg, new Rng(MathUtil.Hash(seed, 0x5173)));
+            PlaceSites(map, cfg, new Rng(MathUtil.Hash(seed, 0x5173)), style);
             map.Regions.Add(new Region
             {
                 Id = 0,
@@ -76,9 +77,9 @@ namespace TransitEmpire.Simulation
 
         // ------------------------------------------------------------------ continents
 
-        private static List<ContinentShape> PlaceContinents(WorldMap map, WorldConfig cfg, Rng rng)
+        private static List<ContinentShape> PlaceContinents(WorldMap map, WorldConfig cfg, Rng rng, TerrainStyle style)
         {
-            int count = Math.Max(1, cfg.continentCount);
+            int count = Math.Max(1, style != null ? style.ContinentCount : cfg.continentCount);
             float minDist = 0.62f * MathUtil.Sqrt(map.Width * map.Height / count);
             var centers = new List<Vec2>();
             int attempts = 0;
@@ -115,6 +116,7 @@ namespace TransitEmpire.Simulation
             {
                 float radius = minDist * rng.Range(0.5f, 0.6f);
                 if (i == 0) radius = minDist * 0.64f;
+                if (style != null) radius *= style.LandScale;
                 int lobeCount = rng.Range(3, 6);
                 var lobes = new Lobe[lobeCount + 1];
                 lobes[0] = MakeLobe(centers[i], radius * 0.82f, rng);
@@ -152,7 +154,21 @@ namespace TransitEmpire.Simulation
             return 1f - MathUtil.Sqrt(rx * rx + ry * ry) / lobe.Radius;
         }
 
-        private static void ShapeTerrain(WorldMap map, List<ContinentShape> shapes, int seed)
+        /// <summary>Volcano positions: near the inner part of random continents.</summary>
+        private static List<Vec2> PlaceCones(List<ContinentShape> shapes, int count, int seed)
+        {
+            var rng = new Rng(MathUtil.Hash(seed, 0x701C));
+            var cones = new List<Vec2>();
+            for (int i = 0; i < count && shapes.Count > 0; i++)
+            {
+                ContinentShape s = shapes[rng.Range(0, shapes.Count)];
+                float a = rng.NextFloat() * MathUtil.Tau, d = s.Radius * rng.Range(0.05f, 0.55f);
+                cones.Add(s.Center + new Vec2(MathUtil.Cos(a), MathUtil.Sin(a)) * d);
+            }
+            return cones;
+        }
+
+        private static void ShapeTerrain(WorldMap map, List<ContinentShape> shapes, int seed, TerrainStyle style = null, List<Vec2> cones = null)
         {
             var warp = new Noise(MathUtil.Hash(seed, 2));
             var detail = new Noise(MathUtil.Hash(seed, 3));
@@ -161,6 +177,9 @@ namespace TransitEmpire.Simulation
             var islands = new Noise(MathUtil.Hash(seed, 8));
             const float warpFrequency = 1f / 950f;
             const float warpAmount = 300f;
+            var lakes = style != null && style.Lakes > 0f ? new Noise(MathUtil.Hash(seed, 0x1A4E)) : null;
+            float coastScale = style != null ? 260f / Math.Max(1f, style.CoastWarp) : 260f;
+            float coastAmount = style != null ? 95f * (0.5f + 0.5f * style.CoastWarp) : 95f;
 
             for (int gy = 0; gy < map.GridHeight; gy++)
             {
@@ -171,9 +190,14 @@ namespace TransitEmpire.Simulation
                         p.x + warp.Fbm(p.x * warpFrequency, p.y * warpFrequency, 4) * warpAmount,
                         p.y + warp.Fbm(p.x * warpFrequency + 41.3f, p.y * warpFrequency - 17.9f, 4) * warpAmount);
                     // A second, finer warp breaks coastlines into bays, capes and peninsulas.
-                    q = new Vec2(
-                        q.x + fineWarp.Fbm(q.x / 260f, q.y / 260f, 3) * 95f,
-                        q.y + fineWarp.Fbm(q.x / 260f + 13.7f, q.y / 260f + 5.1f, 3) * 95f);
+                    if (style == null)
+                        q = new Vec2(
+                            q.x + fineWarp.Fbm(q.x / 260f, q.y / 260f, 3) * 95f,
+                            q.y + fineWarp.Fbm(q.x / 260f + 13.7f, q.y / 260f + 5.1f, 3) * 95f);
+                    else
+                        q = new Vec2(
+                            q.x + fineWarp.Fbm(q.x / coastScale, q.y / coastScale, 4) * coastAmount,
+                            q.y + fineWarp.Fbm(q.x / coastScale + 13.7f, q.y / coastScale + 5.1f, 4) * coastAmount);
 
                     float best = -10f, second = -10f;
                     int bestId = -1;
@@ -192,7 +216,7 @@ namespace TransitEmpire.Simulation
                     // Scattered islands on the continental shelves.
                     if (best > -0.55f && best < 0.12f)
                     {
-                        float isl = islands.Fbm(p.x / 170f, p.y / 170f, 3) - 0.42f;
+                        float isl = islands.Fbm(p.x / 170f, p.y / 170f, 3) - (style != null ? 0.42f - style.Islands : 0.42f);
                         if (isl > 0f) e = Math.Max(e, isl * 1.6f - 0.04f - channel);
                     }
 
@@ -203,14 +227,46 @@ namespace TransitEmpire.Simulation
                     {
                         float mask = MathUtil.SmoothStep(0.08f, 0.38f, e);
                         float r = ridge.Ridged(p.x / 760f, p.y / 760f, 4);
-                        e += r * r * r * 0.95f * mask * shapes[bestId].Ruggedness;
+                        if (style == null) e += r * r * r * 0.95f * mask * shapes[bestId].Ruggedness;
+                        else e += r * r * r * 0.95f * mask * shapes[bestId].Ruggedness * style.Ruggedness;
                     }
+                    if (style != null) e = StyleRelief(e, p, best, style, lakes, cones);
 
                     int idx = map.Index(gx, gy);
                     map.Elevation[idx] = e;
                     map.ContinentIds[idx] = e > map.SeaLevel && bestId >= 0 ? (byte)bestId : WorldMap.NoContinent;
                 }
             }
+        }
+
+        /// <summary>Style-only relief: inland lakes, stepped mesas and volcanic cones.</summary>
+        private static float StyleRelief(float e, Vec2 p, float best, TerrainStyle style, Noise lakes, List<Vec2> cones)
+        {
+            if (lakes != null && e > 0.02f && best > 0.08f)
+            {
+                float lk = lakes.Fbm(p.x / 150f, p.y / 150f, 3) - (0.48f - style.Lakes);
+                if (lk > 0f) e -= Math.Min(lk * 3.2f, e + 0.06f);
+            }
+            if (style.Terraces > 0f && e > 0.12f)
+            {
+                const float step = 0.16f;
+                float k = e / step, f = k - (float)Math.Floor(k);
+                // Flat tops, short steep risers.
+                float stepped = ((float)Math.Floor(k) + MathUtil.SmoothStep(0.72f, 0.95f, f)) * step;
+                e = MathUtil.Lerp(e, stepped, style.Terraces);
+            }
+            if (cones != null)
+            {
+                foreach (Vec2 c in cones)
+                {
+                    float d = Vec2.Distance(p, c);
+                    if (d > 170f) continue;
+                    float cone = 1f - d / 170f;
+                    float crater = d < 18f ? (18f - d) / 18f * 0.35f : 0f;
+                    e = Math.Max(e, e * 0.4f + cone * cone * 1.15f - crater);
+                }
+            }
+            return e;
         }
 
         /// <summary>
@@ -539,7 +595,7 @@ namespace TransitEmpire.Simulation
             }
         }
 
-        private static void PlaceSites(WorldMap map, WorldConfig cfg, Rng rng)
+        private static void PlaceSites(WorldMap map, WorldConfig cfg, Rng rng, TerrainStyle style = null)
         {
             float r = cfg.siteSpacing;
             float cell = r / 1.4142f;
@@ -553,44 +609,67 @@ namespace TransitEmpire.Simulation
             float landArea = landCells * map.CellSize * map.CellSize;
             int attempts = (int)(landArea / (r * r) * 40f) + 200;
 
-            for (int a = 0; a < attempts; a++)
+            // Styled countries (frozen wastes, high country) also build towns in the snow and up the
+            // valleys; the classic world keeps its original rules exactly.
+            float maxElevation = style != null ? 0.9f : 0.78f;
+            int extraPass = style != null ? 1 : 0;
+            for (int pass = 0; pass <= extraPass; pass++)
             {
-                var p = new Vec2(rng.Range(0f, map.Width), rng.Range(0f, map.Height));
-                float e = map.SampleElevation(p);
-                if (e < 0.035f || e > 0.78f) continue;
-                int cid = map.ContinentAt(p);
-                if (cid < 0) continue;
-                int gxm = MathUtil.Clamp((int)(p.x / map.CellSize), 0, map.GridWidth - 1);
-                int gym = MathUtil.Clamp((int)(p.y / map.CellSize), 0, map.GridHeight - 1);
-                if (!map.Mainland[map.Index(gxm, gym)]) continue;
-                Biome biome = map.BiomeAt(p);
-                if (biome == Biome.Snow || biome == Biome.Rock) continue;
-
-                int hx = (int)(p.x / cell), hy = (int)(p.y / cell);
-                bool tooClose = false;
-                for (int y = Math.Max(0, hy - 2); y <= Math.Min(hh - 1, hy + 2) && !tooClose; y++)
+                // Second pass (styled only): top up continents that came out short of room.
+                List<int> shortOf = null;
+                if (pass == 1)
                 {
-                    for (int x = Math.Max(0, hx - 2); x <= Math.Min(hw - 1, hx + 2); x++)
-                    {
-                        int s = hash[y * hw + x];
-                        if (s >= 0 && Vec2.Distance(map.Sites[s].Position, p) < r) { tooClose = true; break; }
-                    }
+                    shortOf = new List<int>();
+                    for (int c = 0; c < map.Continents.Count; c++) if (map.Continents[c].SiteIds.Count < 8) shortOf.Add(c);
+                    if (shortOf.Count == 0) break;
                 }
-                if (tooClose) continue;
-
-                var site = new CitySite
+                for (int a = 0; a < attempts; a++)
                 {
-                    Id = map.Sites.Count,
-                    ContinentId = cid,
-                    Position = p,
-                    Elevation = e,
-                    Biome = biome,
-                    CoastDistance = map.SampleGrid(map.CoastDistance, p) * map.CellSize,
-                };
-                site.Features = ComputeFeatures(map, site);
-                hash[hy * hw + hx] = site.Id;
-                map.Sites.Add(site);
-                map.Continents[cid].SiteIds.Add(site.Id);
+                    Vec2 p;
+                    if (pass == 0) p = new Vec2(rng.Range(0f, map.Width), rng.Range(0f, map.Height));
+                    else
+                    {
+                        Continent target = map.Continents[shortOf[a % shortOf.Count]];
+                        if (target.MaxX < target.MinX) continue;
+                        p = new Vec2(rng.Range(target.MinX, target.MaxX), rng.Range(target.MinY, target.MaxY));
+                    }
+                    float e = map.SampleElevation(p);
+                    if (e < (pass == 0 ? 0.035f : 0.02f) || e > (pass == 0 ? maxElevation : 1.15f)) continue;
+                    int cid = map.ContinentAt(p);
+                    if (cid < 0) continue;
+                    if (pass == 1 && map.Continents[cid].SiteIds.Count >= 8) continue;
+                    int gxm = MathUtil.Clamp((int)(p.x / map.CellSize), 0, map.GridWidth - 1);
+                    int gym = MathUtil.Clamp((int)(p.y / map.CellSize), 0, map.GridHeight - 1);
+                    if (!map.Mainland[map.Index(gxm, gym)]) continue;
+                    Biome biome = map.BiomeAt(p);
+                    if (pass == 0 && (biome == Biome.Rock || (biome == Biome.Snow && style == null))) continue;
+
+                    int hx = (int)(p.x / cell), hy = (int)(p.y / cell);
+                    bool tooClose = false;
+                    for (int y = Math.Max(0, hy - 2); y <= Math.Min(hh - 1, hy + 2) && !tooClose; y++)
+                    {
+                        for (int x = Math.Max(0, hx - 2); x <= Math.Min(hw - 1, hx + 2); x++)
+                        {
+                            int s = hash[y * hw + x];
+                            if (s >= 0 && Vec2.Distance(map.Sites[s].Position, p) < r) { tooClose = true; break; }
+                        }
+                    }
+                    if (tooClose) continue;
+
+                    var site = new CitySite
+                    {
+                        Id = map.Sites.Count,
+                        ContinentId = cid,
+                        Position = p,
+                        Elevation = e,
+                        Biome = biome,
+                        CoastDistance = map.SampleCoastDistance(p) * map.CellSize,
+                    };
+                    site.Features = ComputeFeatures(map, site);
+                    hash[hy * hw + hx] = site.Id;
+                    map.Sites.Add(site);
+                    map.Continents[cid].SiteIds.Add(site.Id);
+                }
             }
         }
 

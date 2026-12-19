@@ -45,6 +45,7 @@ namespace TransitEmpire.Game
             sim.ResearchCompleted += OnResearchCompleted;
             sim.LineBuilt += OnLineBuilt;
             sim.DecisionPosed += OnDecisionPosed;
+            sim.Logbook.Logged += OnLogged;
 
             if (MapUnlocked)
             {
@@ -206,9 +207,19 @@ namespace TransitEmpire.Game
             else
             {
                 int region = sim.NextRegion;
-                if (region <= 0 || !sim.TryOpenRegion(region, out result)) return;
-                Game.Ui.Toasts.Show("globe", "A new country: " + sim.World.Regions[region].Name,
-                    "The mist lifts over new land. Prices and fares here are " + sim.World.Regions[region].Wealth.ToString("0.#") + "× higher.", UiTheme.Accent, 7f);
+                if (region <= 0) return;
+                if (!sim.RegionReady(region))
+                {
+                    // Generated in the background right after the previous country opened; almost never seen.
+                    Game.Ui.Toasts.Show("globe", "Charting the coast", "The cartographers are still drawing " + sim.World.Regions[region].Name + ". Try again in a moment.", UiTheme.TextSecondary, 4f);
+                    return;
+                }
+                if (!sim.TryOpenRegion(region, out result)) return;
+                Region opened = sim.World.Regions[region];
+                string land = opened.Terrain != null ? opened.Terrain.Description : "new land";
+                Game.Ui.Toasts.Show("globe", "A new country: " + opened.Name,
+                    "The mist lifts over " + land + ". Fares here are " + opened.Wealth.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)
+                    + "× higher, and its national works are waiting in the Company panel.", UiTheme.Accent, 8f);
             }
             PlayDiscovery(result);
         }
@@ -256,8 +267,14 @@ namespace TransitEmpire.Game
 
         private void OnCityLevelUp(Station s, int level)
         {
-            Game.Ui.Toasts.Show("upgrade", $"{s.Name} reached level {level}", "More travellers, a bigger concourse and better fares.", UiTheme.Accent);
+            // Levels 3, 5 and 8 rebuild the station a grade grander.
+            bool rebuilt = StationCatalog.GradeFor(level) != StationCatalog.GradeFor(level - 1);
+            string body = rebuilt
+                ? $"The station is rebuilt: {Game.Sim.StationTypeOf(s).Name.ToLowerInvariant()}."
+                : "More travellers, a bigger concourse and better fares.";
+            Game.Ui.Toasts.Show("upgrade", $"{s.Name} reached level {level}", body, UiTheme.Accent);
             Game.Audio?.Play("vip", 0.7f);
+            if (rebuilt && Game.StationScene != null && Game.StationScene.StationId == s.Id) Game.StationScene.RefreshBuilding();
         }
 
         private void OnContractCompleted(Contract c)
@@ -280,6 +297,30 @@ namespace TransitEmpire.Game
             Game.Ui.Toasts.Show(r.icon, "Research complete: " + r.name, body, UiTheme.Moonlight, 5f);
             if (!string.IsNullOrEmpty(r.trainModel)) Game.StationScene?.Reload();
             Game.Audio?.Play("event", 0.6f);
+        }
+
+        private void OnLogged(IReadOnlyList<TrainClass> trains, IReadOnlyList<StationType> stations)
+        {
+            Logbook log = Game.Sim.Logbook;
+            int before = (log.TrainCount - trains.Count) / 10 + (log.StationCount - stations.Count) / 10;
+            int after = log.TrainCount / 10 + log.StationCount / 10;
+            string bonus = after > before ? $" Enthusiasts flock to see them: fares +{after - before}%." : "";
+            if (trains.Count == 1 && stations.Count == 0)
+            {
+                TrainClass c = trains[0];
+                Game.Ui.Toasts.Show("binoculars", "New in the logbook: " + c.FullName, $"{c.Kind} of the {c.Railway}.{bonus}", UiTheme.Moonlight, 5f);
+            }
+            else if (stations.Count == 1 && trains.Count == 0)
+            {
+                Game.Ui.Toasts.Show("station", "New in the logbook: " + stations[0].Name, stations[0].Description + bonus, UiTheme.Moonlight, 5f);
+            }
+            else
+            {
+                var parts = new List<string>();
+                if (trains.Count > 0) parts.Add($"{trains.Count} train class{(trains.Count == 1 ? "" : "es")}");
+                if (stations.Count > 0) parts.Add($"{stations.Count} station building{(stations.Count == 1 ? "" : "s")}");
+                Game.Ui.Toasts.Show("binoculars", "Logbook", string.Join(" and ", parts) + " recorded." + bonus, UiTheme.Moonlight, 5f);
+            }
         }
 
         private void OnDecisionPosed(PendingDecision d)
@@ -308,6 +349,14 @@ namespace TransitEmpire.Game
 
         private void OnUpgradePurchased(string id, int stationId)
         {
+            CountryWork work = Game.Sim.Works.Get(id);
+            if (work != null && work.IsWonder)
+            {
+                Game.Ui.Toasts.Show("crown", "A wonder rises", work.Name + " is finished. Its fame reaches every station in the atlas.", UiTheme.Accent, 7f);
+                Game.Ui.Celebrate();
+                Game.Audio?.Play("fanfare");
+                return;
+            }
             UpgradeDefinition def = Game.Sim.Data.Upgrade(id);
             if (def == null) return;
             bool reshapes = def.effects.Exists(fx => fx.stat == Stats.Platforms || fx.stat == Stats.TrainCapacity);

@@ -62,7 +62,7 @@ namespace TransitEmpire.Game
             _status.textWrappingMode = TextWrappingModes.Normal;
             _status.characterSpacing = 0f;
             _status.color = UiTheme.Negative;
-            _status.fontSize = 22f;
+            TextScale.Size(_status, 22f);
             _status.rectTransform.sizeDelta = new Vector2(1500f, 220f);
             _status.rectTransform.anchoredPosition = new Vector2(0f, -230f);
         }

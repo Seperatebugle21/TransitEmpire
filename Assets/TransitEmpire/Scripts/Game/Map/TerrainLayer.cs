@@ -21,7 +21,7 @@ namespace TransitEmpire.Game
         public const int TilePixels = 256;
         /// <summary>Side of a level-0 tile in km (1.56 km per pixel).</summary>
         public const float Level0Km = 400f;
-        public const int MaxLevel = 8;
+        public const int MaxLevel = 9;
 
         private sealed class Tile
         {
@@ -36,13 +36,15 @@ namespace TransitEmpire.Game
         private readonly Transform _root, _detailRoot;
         private readonly SpriteFactory _sprites;
         private readonly WorldMap _world;
-        private readonly TerrainContext _ctx;
+        private TerrainContext _ctx;
         private readonly bool _lowPower;
         private readonly int _maxTiles;
         private readonly Dictionary<long, Tile> _tiles = new Dictionary<long, Tile>();
         private readonly Stack<Tile> _pool = new Stack<Tile>();
         private readonly Dictionary<int, SpriteRenderer> _regions = new Dictionary<int, SpriteRenderer>();
         private readonly HashSet<int> _regionsPainting = new HashSet<int>();
+        // Countries painted as a soft low-resolution preview (closed neighbours seen through the mist).
+        private readonly HashSet<int> _previews = new HashSet<int>();
         private readonly List<Tile> _scratch = new List<Tile>();
         private readonly List<(int level, int x, int y, float d)> _wanted = new List<(int, int, int, float)>();
 
@@ -64,20 +66,31 @@ namespace TransitEmpire.Game
             _maxTiles = lowPower ? 110 : 180;
         }
 
-        public bool IsRegionPainted(int regionId) => _regions.ContainsKey(regionId);
+        public bool IsRegionPainted(int regionId) => _regions.ContainsKey(regionId) && !_previews.Contains(regionId);
+        public bool IsRegionPreviewed(int regionId) => _regions.ContainsKey(regionId);
 
-        /// <summary>Paints a country's base texture in the background (no-op if already painted).</summary>
-        public IEnumerator PaintRegion(int regionId, Action<float> progress = null)
+        /// <summary>Countries were added to the atlas: later paint jobs include their rivers.</summary>
+        public void OnWorldExtended() => _ctx = new TerrainContext(_world);
+
+        /// <summary>
+        /// Paints a country's base texture in the background (no-op if already painted). A preview
+        /// is a small, soft painting of a closed neighbour that shows through the edge of the mist;
+        /// painting the country properly later replaces it.
+        /// </summary>
+        public IEnumerator PaintRegion(int regionId, Action<float> progress = null, bool preview = false)
         {
-            if (regionId < 0 || regionId >= _world.Regions.Count || _regions.ContainsKey(regionId) || _regionsPainting.Contains(regionId)) yield break;
-            _regionsPainting.Add(regionId);
+            if (regionId < 0 || regionId >= _world.Regions.Count || _regionsPainting.Contains(regionId)) yield break;
+            if (_regions.ContainsKey(regionId) && (preview || !_previews.Contains(regionId))) yield break;
             Region r = _world.Regions[regionId];
-            int width = regionId == 0 ? (_lowPower ? 2048 : 2560) : (_lowPower ? 1536 : 2048);
+            if (!r.Generated) yield break;
+            _regionsPainting.Add(regionId);
+            int width = preview ? (_lowPower ? 512 : 768) : regionId == 0 ? (_lowPower ? 2048 : 2560) : (_lowPower ? 1536 : 2048);
             float w = r.MaxX - r.MinX, h = r.MaxY - r.MinY;
             int height = 0;
+            TerrainContext ctx = _ctx;
             Task<byte[]> task = Task.Run(() =>
             {
-                Procedural.Image img = TerrainRenderer.Render(_ctx, r.MinX, r.MinY, w, h, width);
+                Procedural.Image img = TerrainRenderer.Render(ctx, r.MinX, r.MinY, w, h, width);
                 height = img.Height;
                 return img.ToRgb24();
             });
@@ -93,14 +106,23 @@ namespace TransitEmpire.Game
 
             Texture2D tex = _sprites.ToTextureRgb24(task.Result, width, height, "terrain_" + regionId, FilterMode.Trilinear, true);
             Sprite sprite = Sprite.Create(tex, new Rect(0, 0, width, height), Vector2.zero, width / w, 0, SpriteMeshType.FullRect);
-            SpriteRenderer sr = MapUtil.CreateSprite("Country " + r.Name, _root, sprite, MapSorting.Terrain, Color.white);
+            SpriteRenderer sr = MapUtil.CreateSprite("Country " + r.Name + (preview ? " (preview)" : ""), _root, sprite,
+                preview ? MapSorting.Terrain - 1 : MapSorting.Terrain, Color.white);
             sr.transform.position = new Vector3(r.MinX, r.MinY, 0f);
+            SpriteRenderer replaced = _regions.TryGetValue(regionId, out SpriteRenderer old) ? old : null;
             _regions[regionId] = sr;
-            // Fade new countries in out of the mist.
+            if (preview) _previews.Add(regionId);
+            else _previews.Remove(regionId);
+            // Fade new countries in out of the mist (the preview underneath goes once it is covered).
             if (regionId != 0)
             {
                 sr.color = new Color(1f, 1f, 1f, 0f);
-                Tweens.To(0f, 1f, 1.6f, a => { if (sr != null) sr.color = new Color(1f, 1f, 1f, a); }, Ease.InOutSine);
+                Tweens.To(0f, 1f, 1.6f, a => { if (sr != null) sr.color = new Color(1f, 1f, 1f, a); }, Ease.InOutSine, () =>
+                {
+                    if (replaced == null) return;
+                    _sprites.Release(replaced.sprite.texture);
+                    UnityEngine.Object.Destroy(replaced.gameObject);
+                });
             }
             progress?.Invoke(1f);
         }
@@ -228,8 +250,9 @@ namespace TransitEmpire.Game
             float size = TileKm(level);
             float tx = x * size, ty = y * size;
             TownSpot[] towns = _towns;
+            TerrainContext ctx = _ctx;
             _job = t;
-            _jobTask = Task.Run(() => TerrainRenderer.RenderTile(_ctx, tx, ty, size, TilePixels, towns).ToRgb24());
+            _jobTask = Task.Run(() => TerrainRenderer.RenderTile(ctx, tx, ty, size, TilePixels, towns).ToRgb24());
         }
 
         private void PollJob(float now)

@@ -22,6 +22,8 @@ namespace TransitEmpire.Game
         public RectTransform OverlayRoot { get; private set; }
         public RectTransform OverlaySafe { get; private set; }
         public RectTransform TopRoot { get; private set; }
+        /// <summary>Full-screen story scenes: above panels and the tutorial, below the loading screen.</summary>
+        public RectTransform StoryRoot { get; private set; }
 
         public Hud Hud { get; private set; }
         public FloatingText Floating { get; private set; }
@@ -59,6 +61,7 @@ namespace TransitEmpire.Game
             RectTransform tutorialRoot = CreateCanvas("Tutorial Canvas", 25, true);
             Tutorial = gameObject.AddComponent<TutorialController>();
             Tutorial.Initialize(tutorialRoot);
+            StoryRoot = CreateCanvas("Story Canvas", 27, false);
         }
 
         private void CreateEventSystem()
@@ -97,6 +100,13 @@ namespace TransitEmpire.Game
             RectTransform safe = UiFactory.Rect("Safe Area", root).Stretch();
             safe.gameObject.AddComponent<SafeAreaFitter>();
             return safe;
+        }
+
+        /// <summary>A burst of embers over everything (wonders, new countries, story chapters).</summary>
+        public void Celebrate(int count = 70)
+        {
+            Celebration.Burst(OverlayRoot, count);
+            Haptics.Pulse();
         }
 
         // ------------------------------------------------------------------ modals

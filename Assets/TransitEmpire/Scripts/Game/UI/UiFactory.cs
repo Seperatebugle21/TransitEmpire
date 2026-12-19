@@ -84,7 +84,7 @@ namespace TransitEmpire.Game
             TMP_FontAsset font = UiTheme.Font(weight);
             if (font != null) tmp.font = font;
             tmp.text = text;
-            tmp.fontSize = size;
+            TextScale.Size(tmp, size);
             tmp.color = color ?? UiTheme.Text;
             tmp.alignment = align;
             tmp.raycastTarget = false;

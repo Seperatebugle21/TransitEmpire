@@ -30,9 +30,24 @@ namespace TransitEmpire.Game
             SliderRow("Music", "music", s.musicVolume, v => { s.musicVolume = v; Game.Audio?.SetMusicVolume(v); });
             SliderRow("Effects", "sound", s.sfxVolume, v => { s.sfxVolume = v; Game.Audio?.SetSfxVolume(v); });
 
+            Section("Reading");
+            ChoiceRow("Text size", TextScale.Names, s.textSize, i =>
+            {
+                s.textSize = i;
+                TextScale.Set(TextScale.StepValue(i));
+            });
+            ToggleRow("Play story scenes as they happen", s.storyAutoplay, v => { s.storyAutoplay = v; });
+            ToggleRow("Show earnings over trains", s.floatingIncome, v => { s.floatingIncome = v; });
+
             Section("Comfort & performance");
             ToggleRow("Battery saver (30 fps)", s.batterySaver, v => { s.batterySaver = v; Game.Session.ApplyFrameRate(); });
             ToggleRow("Reduce motion", s.reduceMotion, v => { s.reduceMotion = v; Tweens.ReduceMotion = v; });
+            if (Application.isMobilePlatform) ToggleRow("Haptics on big moments", s.haptics, v => { s.haptics = v; if (v) Haptics.Pulse(); });
+            ToggleRow("Keep screen awake", s.keepAwake, v =>
+            {
+                s.keepAwake = v;
+                Screen.sleepTimeout = v ? SleepTimeout.NeverSleep : SleepTimeout.SystemSetting;
+            });
             ToggleRow("Show frame rate", s.showFps, v => { s.showFps = v; });
 
             if (sim != null)
@@ -132,6 +147,44 @@ namespace TransitEmpire.Game
                 changed(state);
             };
             Apply(false);
+        }
+
+        /// <summary>A row of mutually exclusive options (segmented control).</summary>
+        private void ChoiceRow(string label, string[] options, int selected, Action<int> changed)
+        {
+            RectTransform row = UiFactory.Rect(label, Content);
+            Height(row, 76f);
+            TextMeshProUGUI t = UiFactory.Text("Label", row, label, 26f, FontWeight.Medium);
+            t.rectTransform.Place(new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(8f, 0f), new Vector2(200f, 40f));
+            const float segW = 130f, segH = 54f;
+            var buttons = new UiButton[options.Length];
+            int current = selected;
+            void Paint()
+            {
+                for (int i = 0; i < buttons.Length; i++)
+                {
+                    bool on = i == current;
+                    buttons[i].BaseColor = on ? UiTheme.Accent : new Color(1f, 1f, 1f, 0.08f);
+                    if (buttons[i].Background != null) buttons[i].Background.color = buttons[i].BaseColor;
+                    if (buttons[i].Label != null) buttons[i].Label.color = on ? UiTheme.Ink : UiTheme.Text;
+                }
+            }
+            for (int i = 0; i < options.Length; i++)
+            {
+                int index = i;
+                UiButton b = UiFactory.Button(options[i], row, options[i], null, ButtonStyle.Secondary, () =>
+                {
+                    if (current == index) return;
+                    current = index;
+                    Paint();
+                    changed(index);
+                });
+                ((RectTransform)b.transform).Place(new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+                    new Vector2(-12f - (options.Length - 1 - i) * (segW + 8f), 0f), new Vector2(segW, segH));
+                if (b.Label != null) TextScale.Size(b.Label, 22f);
+                buttons[i] = b;
+            }
+            Paint();
         }
 
         private void InfoRow(string label, string value)

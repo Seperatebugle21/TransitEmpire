@@ -1,0 +1,78 @@
+{
+  "costShare": 0.0016,
+  "cultures": [
+    {
+      "style": 1,
+      "name": "Northern",
+      "works": [
+        { "id": "snow_galleries", "name": "Snow Galleries", "icon": "hall", "description": "Timber-roofed galleries over the platforms. Nobody gives up waiting in a blizzard any more.", "maxLevel": 12, "costFactor": 1.0, "costGrowth": 1.9, "effects": [ { "stat": "waitingCapacity", "perLevel": 0.3 }, { "stat": "processing", "perLevel": 0.08 } ] },
+        { "id": "icebreaker_ferries", "name": "Icebreaker Ferries", "icon": "coastal", "description": "Black-hulled ferries that keep the sounds open all winter.", "maxLevel": 10, "costFactor": 1.6, "costGrowth": 2.0, "effects": [ { "stat": "longRouteSpeed", "perLevel": 0.1 } ] },
+        { "id": "aurora_excursions", "name": "Aurora Excursions", "icon": "spark", "description": "Night trains with dimmed carriages, timed to the lights in the sky.", "maxLevel": 12, "costFactor": 1.2, "costGrowth": 1.95, "effects": [ { "stat": "type:tourist", "perLevel": 0.18 }, { "stat": "hotelIncome", "perLevel": 2, "mode": "add" } ] },
+        { "id": "stove_carriages", "name": "Stove Carriages", "icon": "train", "description": "Iron stoves in every coach. Winter travellers pay gladly for the warmth.", "maxLevel": 12, "costFactor": 1.4, "costGrowth": 1.95, "effects": [ { "stat": "fare", "perLevel": 0.06 } ] },
+        { "id": "midnight_sun_timetable", "name": "Midnight Sun Timetable", "icon": "clock", "description": "In the bright half of the year the trains never stop, and nobody waits long for one.", "maxLevel": 10, "costFactor": 1.5, "costGrowth": 2.0, "effects": [ { "stat": "dwellTime", "perLevel": -0.04 }, { "stat": "type:worker", "perLevel": 0.1 } ] }
+      ],
+      "wonder": { "id": "wonder_north", "name": "The {country} Polar Line", "icon": "globe", "description": "A line drawn to the top of the world. Every railway in the atlas is measured against it now.", "costFactor": 60.0, "effects": [ { "stat": "demand", "perLevel": 0.05 }, { "stat": "longRouteSpeed", "perLevel": 0.05 } ] }
+    },
+    {
+      "style": 2,
+      "name": "Southern",
+      "works": [
+        { "id": "shaded_arcades", "name": "Shaded Arcades", "icon": "hall", "description": "Long colonnades of pale stone where the heat cannot reach the queues.", "maxLevel": 12, "costFactor": 1.0, "costGrowth": 1.9, "effects": [ { "stat": "waitingCapacity", "perLevel": 0.25 }, { "stat": "shopIncome", "perLevel": 1, "mode": "add" } ] },
+        { "id": "festival_specials", "name": "Festival Specials", "icon": "spark", "description": "Garlanded trains for every saint's day, harvest and carnival.", "maxLevel": 14, "costFactor": 1.2, "costGrowth": 1.9, "effects": [ { "stat": "demand", "perLevel": 0.12 } ] },
+        { "id": "corniche_line", "name": "Corniche Line", "icon": "map", "description": "Track cut into the cliffs above the sea. Fast, and the view sells itself.", "maxLevel": 10, "costFactor": 1.6, "costGrowth": 2.0, "effects": [ { "stat": "trainSpeed", "perLevel": 0.05 }, { "stat": "type:tourist", "perLevel": 0.1 } ] },
+        { "id": "terrace_cafes", "name": "Terrace Cafés", "icon": "commercial", "description": "Tables spill onto the platforms; trains wait while the coffee is finished.", "maxLevel": 12, "costFactor": 1.1, "costGrowth": 1.9, "effects": [ { "stat": "shopIncome", "perLevel": 2, "mode": "add" } ] },
+        { "id": "siesta_sleepers", "name": "Siesta Sleepers", "icon": "train", "description": "Curtained compartments for the hot hours. Business travellers book weeks ahead.", "maxLevel": 10, "costFactor": 1.8, "costGrowth": 2.05, "effects": [ { "stat": "type:business", "perLevel": 0.15 }, { "stat": "vipFare", "perLevel": 0.06 } ] }
+      ],
+      "wonder": { "id": "wonder_south", "name": "The {country} Sun Viaduct", "icon": "globe", "description": "Two hundred arches of white stone across the dry valley. Painted on every postcard in the atlas.", "costFactor": 60.0, "effects": [ { "stat": "fare", "perLevel": 0.04 }, { "stat": "type:tourist", "perLevel": 0.08 } ] }
+    },
+    {
+      "style": 3,
+      "name": "Eastern",
+      "works": [
+        { "id": "lacquered_coaches", "name": "Lacquered Coaches", "icon": "train", "description": "Red and black lacquer, brass lamps, silk blinds. The rich insist on nothing else.", "maxLevel": 10, "costFactor": 1.6, "costGrowth": 2.0, "effects": [ { "stat": "vipChance", "perLevel": 0.2 }, { "stat": "vipFare", "perLevel": 0.08 } ] },
+        { "id": "tea_houses", "name": "Station Tea Houses", "icon": "commercial", "description": "Steam, porcelain and long conversations between trains.", "maxLevel": 12, "costFactor": 1.0, "costGrowth": 1.9, "effects": [ { "stat": "shopIncome", "perLevel": 1, "mode": "add" }, { "stat": "hotelIncome", "perLevel": 1, "mode": "add" } ] },
+        { "id": "pilgrim_routes", "name": "Pilgrim Routes", "icon": "map", "description": "Old roads to old shrines, now with timetables.", "maxLevel": 14, "costFactor": 1.2, "costGrowth": 1.9, "effects": [ { "stat": "demand", "perLevel": 0.1 }, { "stat": "type:standard", "perLevel": 0.08 } ] },
+        { "id": "rack_railways", "name": "Rack Railways", "icon": "frontier", "description": "Toothed rails up the terraced hills. Slow climbs, no detours.", "maxLevel": 10, "costFactor": 1.5, "costGrowth": 2.0, "effects": [ { "stat": "trainAcceleration", "perLevel": 0.1 }, { "stat": "longRouteSpeed", "perLevel": 0.06 } ] },
+        { "id": "silk_freight", "name": "Silk Road Freight", "icon": "industrial", "description": "Sealed wagons of cloth, spice and lacquerware across the whole country.", "maxLevel": 12, "costFactor": 1.4, "costGrowth": 1.95, "effects": [ { "stat": "freight", "perLevel": 0.12 }, { "stat": "freightSupply", "perLevel": 0.1 } ] }
+      ],
+      "wonder": { "id": "wonder_east", "name": "The {country} Lantern Bridge", "icon": "globe", "description": "A bridge hung with ten thousand lanterns. The whole atlas sails out to see it lit.", "costFactor": 60.0, "effects": [ { "stat": "vipChance", "perLevel": 0.1 }, { "stat": "demand", "perLevel": 0.04 } ] }
+    },
+    {
+      "style": 4,
+      "name": "Modern",
+      "works": [
+        { "id": "glass_concourses", "name": "Glass Concourses", "icon": "hall", "description": "Cathedrals of glass and steel. Crowds flow through them like water.", "maxLevel": 12, "costFactor": 1.2, "costGrowth": 1.95, "effects": [ { "stat": "processing", "perLevel": 0.15 }, { "stat": "waitingCapacity", "perLevel": 0.15 } ] },
+        { "id": "automatic_signalling", "name": "Automatic Signalling", "icon": "signal", "description": "Relays and track circuits instead of men in boxes. Trains run closer together.", "maxLevel": 10, "costFactor": 1.5, "costGrowth": 2.0, "effects": [ { "stat": "dwellTime", "perLevel": -0.05 }, { "stat": "trainSpeed", "perLevel": 0.04 } ] },
+        { "id": "business_lounges", "name": "Business Lounges", "icon": "vip", "description": "Leather, newspapers, a telephone in every alcove.", "maxLevel": 12, "costFactor": 1.4, "costGrowth": 1.95, "effects": [ { "stat": "type:business", "perLevel": 0.15 }, { "stat": "fare", "perLevel": 0.04 } ] },
+        { "id": "maglev_spurs", "name": "Maglev Spurs", "icon": "speed", "description": "Short floating lines between the biggest cities. Nothing on rails is faster.", "maxLevel": 10, "costFactor": 2.2, "costGrowth": 2.1, "effects": [ { "stat": "trainSpeed", "perLevel": 0.08 } ] },
+        { "id": "commuter_belts", "name": "Commuter Belts", "icon": "people", "description": "Clockface timetables into every suburb. The whole country goes to work by train.", "maxLevel": 14, "costFactor": 1.1, "costGrowth": 1.9, "effects": [ { "stat": "type:worker", "perLevel": 0.15 }, { "stat": "growth", "perLevel": 0.06 } ] }
+      ],
+      "wonder": { "id": "wonder_modern", "name": "The {country} Sky Terminal", "icon": "globe", "description": "A terminal that rises above the clouds. Its departure boards list every city in the atlas.", "costFactor": 60.0, "effects": [ { "stat": "processing", "perLevel": 0.08 }, { "stat": "fare", "perLevel": 0.03 } ] }
+    },
+    {
+      "style": 5,
+      "name": "Canal",
+      "works": [
+        { "id": "waterbus_links", "name": "Waterbus Links", "icon": "coastal", "description": "Little boats from the station steps to every quay in town.", "maxLevel": 14, "costFactor": 1.0, "costGrowth": 1.9, "effects": [ { "stat": "demand", "perLevel": 0.1 }, { "stat": "processing", "perLevel": 0.06 } ] },
+        { "id": "lock_markets", "name": "Lock-side Markets", "icon": "commercial", "description": "Barges tie up while the locks fill and sell to the passengers waiting above.", "maxLevel": 12, "costFactor": 1.1, "costGrowth": 1.9, "effects": [ { "stat": "shopIncome", "perLevel": 2, "mode": "add" } ] },
+        { "id": "drawbridge_viaducts", "name": "Drawbridge Viaducts", "icon": "map", "description": "Bridges that lift for the masts and fall back for the trains, to the minute.", "maxLevel": 10, "costFactor": 1.6, "costGrowth": 2.0, "effects": [ { "stat": "longRouteSpeed", "perLevel": 0.08 }, { "stat": "trainSpeed", "perLevel": 0.03 } ] },
+        { "id": "barge_freight", "name": "Barge Freight", "icon": "industrial", "description": "Coal, grain and timber move by water to the railheads.", "maxLevel": 12, "costFactor": 1.3, "costGrowth": 1.95, "effects": [ { "stat": "freight", "perLevel": 0.14 } ] },
+        { "id": "lantern_quays", "name": "Lantern Quays", "icon": "sun", "description": "Hotels along the water, lit all night. Visitors stay a week instead of a day.", "maxLevel": 12, "costFactor": 1.4, "costGrowth": 1.95, "effects": [ { "stat": "hotelIncome", "perLevel": 2, "mode": "add" }, { "stat": "type:tourist", "perLevel": 0.08 } ] }
+      ],
+      "wonder": { "id": "wonder_canal", "name": "The {country} Water Station", "icon": "globe", "description": "A station built on the lagoon itself, platforms floating on great pontoons.", "costFactor": 60.0, "effects": [ { "stat": "hotelIncome", "perLevel": 10, "mode": "add" }, { "stat": "demand", "perLevel": 0.04 } ] }
+    }
+  ],
+  "landscapes": [
+    { "terrain": "Shires", "work": { "id": "village_halts", "name": "Village Halts", "icon": "station", "description": "A painted halt at every crossroads. The countryside comes to town by train.", "maxLevel": 12, "costFactor": 1.0, "costGrowth": 1.9, "effects": [ { "stat": "demand", "perLevel": 0.08 }, { "stat": "growth", "perLevel": 0.05 } ] } },
+    { "terrain": "Archipelago", "work": { "id": "island_ferries", "name": "Island Train Ferries", "icon": "coastal", "description": "Whole trains rolled aboard and sailed across the straits.", "maxLevel": 10, "costFactor": 1.4, "costGrowth": 2.0, "effects": [ { "stat": "longRouteSpeed", "perLevel": 0.12 } ] } },
+    { "terrain": "Highlands", "work": { "id": "spiral_tunnels", "name": "Spiral Tunnels", "icon": "frontier", "description": "The line loops inside the mountain and climbs without a single hairpin.", "maxLevel": 10, "costFactor": 1.5, "costGrowth": 2.0, "effects": [ { "stat": "trainSpeed", "perLevel": 0.05 }, { "stat": "trainAcceleration", "perLevel": 0.08 } ] } },
+    { "terrain": "Drylands", "work": { "id": "sand_screens", "name": "Sand Screens", "icon": "wrench", "description": "Fences of reed and slat along the line. The desert stays off the rails.", "maxLevel": 10, "costFactor": 1.2, "costGrowth": 1.95, "effects": [ { "stat": "trainSpeed", "perLevel": 0.05 }, { "stat": "freight", "perLevel": 0.06 } ] } },
+    { "terrain": "Fjordland", "work": { "id": "fjord_tunnels", "name": "Fjord Tunnels", "icon": "frontier", "description": "Bored under the water from headland to headland. Hours of sailing become minutes.", "maxLevel": 10, "costFactor": 1.6, "costGrowth": 2.05, "effects": [ { "stat": "longRouteSpeed", "perLevel": 0.1 }, { "stat": "demand", "perLevel": 0.04 } ] } },
+    { "terrain": "Great Plains", "work": { "id": "prairie_expresses", "name": "Prairie Expresses", "icon": "speed", "description": "Straight track to the horizon and engines built to run flat out on it.", "maxLevel": 12, "costFactor": 1.3, "costGrowth": 1.95, "effects": [ { "stat": "trainSpeed", "perLevel": 0.06 } ] } },
+    { "terrain": "Rain Coast", "work": { "id": "monsoon_canopies", "name": "Monsoon Canopies", "icon": "hall", "description": "Great roofs over every platform. The rain drums on them and the crowds stay dry.", "maxLevel": 12, "costFactor": 1.1, "costGrowth": 1.9, "effects": [ { "stat": "waitingCapacity", "perLevel": 0.3 }, { "stat": "demand", "perLevel": 0.05 } ] } },
+    { "terrain": "Lake Country", "work": { "id": "lake_steamers", "name": "Lake Steamers", "icon": "coastal", "description": "Paddle steamers meet every train at the lake stations.", "maxLevel": 12, "costFactor": 1.2, "costGrowth": 1.95, "effects": [ { "stat": "type:tourist", "perLevel": 0.15 }, { "stat": "hotelIncome", "perLevel": 1, "mode": "add" } ] } },
+    { "terrain": "Frozen North", "work": { "id": "rotary_ploughs", "name": "Rotary Snow Ploughs", "icon": "wrench", "description": "Spinning blades throw the drifts off the line. The timetable no longer fears winter.", "maxLevel": 10, "costFactor": 1.3, "costGrowth": 2.0, "effects": [ { "stat": "trainSpeed", "perLevel": 0.05 }, { "stat": "dwellTime", "perLevel": -0.03 } ] } },
+    { "terrain": "Ash Isles", "work": { "id": "geothermal_depots", "name": "Geothermal Depots", "icon": "industrial", "description": "Steam from the mountain drives the workshops for nothing.", "maxLevel": 10, "costFactor": 1.4, "costGrowth": 2.0, "effects": [ { "stat": "processing", "perLevel": 0.1 }, { "stat": "research", "perLevel": 0.05 } ] } }
+  ],
+  "home": { "work": { "id": "heritage_lines", "name": "Heritage Lines", "icon": "train", "description": "The first lines, kept in their old colours. Travellers ride them for the memory.", "maxLevel": 10, "costFactor": 1.0, "costGrowth": 1.9, "effects": [ { "stat": "type:tourist", "perLevel": 0.1 }, { "stat": "fare", "perLevel": 0.03 } ] } }
+}

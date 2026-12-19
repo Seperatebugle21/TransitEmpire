@@ -51,6 +51,8 @@ namespace TMPro
         public FontStyles fontStyle { get; set; }
         public TextAlignmentOptions alignment { get; set; }
         public float characterSpacing { get; set; }
+        public float lineSpacing { get; set; }
+        public int maxVisibleCharacters { get; set; }
         public TextWrappingModes textWrappingMode { get; set; }
         public TextOverflowModes overflowMode { get; set; }
         public float alpha { get; set; }

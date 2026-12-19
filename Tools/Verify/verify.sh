@@ -12,7 +12,7 @@ fail=0
 if [ ! -f out/unityrefs/UnityEngine.CoreModule.dll ]; then ./UnityCheck/fetch-unity-refs.sh || { echo "Could not fetch Unity reference assemblies"; exit 1; }; fi
 
 echo "== Core assemblies"; dotnet build Core -nologo -v q || fail=1
-echo "== Tests"; dotnet run --project Tests -c Release -- tests || fail=1
+echo "== Tests (in a UTC+1 zone, so time-zone mistakes show)"; TZ=Europe/Brussels dotnet run --project Tests -c Release -- tests || fail=1
 echo "== Game layer (Input System)"; dotnet build UnityCheck -nologo -v q || fail=1
 echo "== Game layer (legacy input)"; dotnet build UnityCheck -nologo -v q -p:InputSystem=false || fail=1
 echo "== Editor tooling"

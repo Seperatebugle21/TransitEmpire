@@ -41,7 +41,8 @@ namespace TransitEmpire.Game
             Color themeColor = Conversions.Hex(theme.color);
 
             Title.text = s.Name;
-            Subtitle.text = $"{theme.cityLabel ?? theme.name}  ·  {sim.World.Continents[s.ContinentId].Name}";
+            StationType building = sim.StationTypeOf(s);
+            Subtitle.text = $"{theme.cityLabel ?? theme.name}  ·  {sim.World.Continents[s.ContinentId].Name}" + (building != null ? $"  ·  {building.Name}" : "");
             Subtitle.color = themeColor;
 
             // Identity card.
@@ -112,8 +113,13 @@ namespace TransitEmpire.Game
             BuildLines(sim, s);
 
             Section("Station upgrades");
+            int hidden = 0;
             foreach (UpgradeDefinition def in sim.Data.Upgrades)
-                if (def.ParsedScope == UpgradeScope.Station && !def.IsLandmark) UpgradeRow.Create(Content, def, _stationId);
+            {
+                if (def.ParsedScope != UpgradeScope.Station || def.IsLandmark) continue;
+                if (!sim.CountryRequirementMet(def)) { hidden++; continue; }
+                UpgradeRow.Create(Content, def, _stationId);
+            }
 
             LandmarkConfig lmc = sim.Data.Balance.progression.landmarks;
             Section($"Landmarks · {sim.LandmarksBuilt(s)} of {sim.LandmarkSlots(s)} slots");
@@ -125,7 +131,12 @@ namespace TransitEmpire.Game
             foreach (UpgradeDefinition def in sim.Data.Upgrades)
                 if (def.IsLandmark && sim.Upgrades.GetLevel(def, s) > 0) UpgradeRow.Create(Content, def, _stationId);
             foreach (UpgradeDefinition def in sim.Data.Upgrades)
-                if (def.IsLandmark && sim.Upgrades.GetLevel(def, s) == 0) UpgradeRow.Create(Content, def, _stationId);
+            {
+                if (!def.IsLandmark || sim.Upgrades.GetLevel(def, s) > 0) continue;
+                if (!sim.CountryRequirementMet(def)) { hidden++; continue; }
+                UpgradeRow.Create(Content, def, _stationId);
+            }
+            if (hidden > 0) Teaser("Grander works are drawn up in countries you have not reached yet.");
 
             Tick();
         }
@@ -171,7 +182,7 @@ namespace TransitEmpire.Game
                     }
                 });
                 ((RectTransform)build.transform).Place(new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-14f, 0f), new Vector2(210f, 66f));
-                build.Label.fontSize = 24f;
+                TextScale.Size(build.Label, 24f);
                 build.Sound = "purchase";
                 _lineButtons.Add((build, cost));
             }

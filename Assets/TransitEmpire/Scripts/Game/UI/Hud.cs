@@ -53,6 +53,10 @@ namespace TransitEmpire.Game
         public ResearchPanel ResearchPanel { get; private set; }
         public GoalsPanel GoalsPanel { get; private set; }
         public StatsPanel StatsPanel { get; private set; }
+        public JournalPanel JournalPanel { get; private set; }
+        public LogbookPanel LogbookPanel { get; private set; }
+        public RectTransform JournalRect { get; private set; }
+        private Image _journalDot;
         private UiButton _decisionChip;
         private TextMeshProUGUI _decisionText;
         private Image _decisionTimer;
@@ -76,6 +80,8 @@ namespace TransitEmpire.Game
             ResearchPanel = ResearchPanel.Create(transform);
             GoalsPanel = GoalsPanel.Create(transform);
             StatsPanel = StatsPanel.Create(transform);
+            JournalPanel = JournalPanel.Create(transform);
+            LogbookPanel = LogbookPanel.Create(transform);
             BuildDecisionChip();
             _shownMoney = Game.Sim.Money;
             SetVisible(false, true);
@@ -152,7 +158,26 @@ namespace TransitEmpire.Game
             _goalsDot = UiFactory.Image("Dot", GoalsRect, Game.Sprites.Circle, UiTheme.Accent);
             _goalsDot.rectTransform.Place(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-4f, -4f), new Vector2(22f, 22f));
             _goalsDot.gameObject.SetActive(false);
+
+            UiButton journal = UiFactory.Button("Journal", _root, null, "book", ButtonStyle.Icon, () =>
+            {
+                _journalDot.gameObject.SetActive(false);
+                JournalPanel.Open();
+            });
+            JournalRect = (RectTransform)journal.transform;
+            JournalRect.Place(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-588f, -24f), new Vector2(96f, 96f));
+            _journalDot = UiFactory.Image("Dot", JournalRect, Game.Sprites.Circle, UiTheme.Accent);
+            _journalDot.rectTransform.Place(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-4f, -4f), new Vector2(22f, 22f));
+            _journalDot.gameObject.SetActive(false);
+            StoryDirector.ChapterFiled += OnChapterFiled;
         }
+
+        private void OnChapterFiled()
+        {
+            if (_journalDot != null) _journalDot.gameObject.SetActive(true);
+        }
+
+        private void OnDestroy() => StoryDirector.ChapterFiled -= OnChapterFiled;
 
         private void BuildDecisionChip()
         {
@@ -161,7 +186,7 @@ namespace TransitEmpire.Game
             rt.Place(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(28f, -200f), new Vector2(430f, 84f));
             _decisionChip.IconImage.color = UiTheme.Accent;
             _decisionText = _decisionChip.Label;
-            _decisionText.fontSize = 22f;
+            TextScale.Size(_decisionText, 22f);
             _decisionText.alignment = TextAlignmentOptions.Left;
             _decisionTimer = UiFactory.ProgressBar("Timer", rt, UiTheme.Accent.WithAlpha(0.7f), out Image track);
             ((RectTransform)_decisionTimer.transform.parent).Place(new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(70f, 10f), new Vector2(330f, 4f));
@@ -177,7 +202,7 @@ namespace TransitEmpire.Game
             _explore.Sound = "whoosh";
             _explore.Label.rectTransform.Stretch(96f, 24f, 14f, 50f);
             _explore.Label.alignment = TextAlignmentOptions.BottomLeft;
-            _explore.Label.fontSize = 32f;
+            TextScale.Size(_explore.Label, 32f);
             _explore.IconImage.rectTransform.sizeDelta = new Vector2(56f, 56f);
             _explore.IconImage.rectTransform.anchoredPosition = new Vector2(24f, 0f);
             _exploreCost = UiFactory.Text("Cost", rt, "", 28f, FontWeight.Bold, UiTheme.Ink);
@@ -189,7 +214,7 @@ namespace TransitEmpire.Game
             _expedition = UiFactory.Button("Expedition", _root, "", "globe", ButtonStyle.Secondary, () => Game.Views.OpenContinent());
             ((RectTransform)_expedition.transform).Place(new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-28f, 172f), new Vector2(470f, 92f));
             _expedition.Sound = "whoosh";
-            _expedition.Label.fontSize = 24f;
+            TextScale.Size(_expedition.Label, 24f);
             _expedition.Label.alignment = TextAlignmentOptions.Left;
             _expeditionText = _expedition.Label;
 
@@ -212,10 +237,10 @@ namespace TransitEmpire.Game
             _cardStats.overflowMode = TextOverflowModes.Ellipsis;
             _cardPrimary = UiFactory.Button("Primary", _card, "Manage", "upgrade", ButtonStyle.Secondary, OnCardPrimary);
             ((RectTransform)_cardPrimary.transform).Place(new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-20f, 18f), new Vector2(250f, 76f));
-            _cardPrimary.Label.fontSize = 26f;
+            TextScale.Size(_cardPrimary.Label, 26f);
             _cardSecondary = UiFactory.Button("Secondary", _card, "Enter", "station", ButtonStyle.Ghost, OnCardSecondary);
             ((RectTransform)_cardSecondary.transform).Place(new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-282f, 18f), new Vector2(200f, 76f));
-            _cardSecondary.Label.fontSize = 26f;
+            TextScale.Size(_cardSecondary.Label, 26f);
         }
 
         // ------------------------------------------------------------------ behaviour

@@ -31,6 +31,17 @@ namespace TransitEmpire.Procedural
         public Vec2 Moon;
         /// <summary>Which station hall was drawn (see DioramaRenderer.Arch*).</summary>
         public int Architecture;
+        /// <summary>Station clock faces, painted without hands (the game draws live ones).</summary>
+        public Dial[] Clocks = Array.Empty<Dial>();
+        /// <summary>Normalised chimney tops in the city layer, where smoke curls up.</summary>
+        public Vec2[] Smoke = Array.Empty<Vec2>();
+    }
+
+    /// <summary>A clock face: normalised centre and radius as a fraction of the image height.</summary>
+    public struct Dial
+    {
+        public float X, Y, R;
+        public Dial(float x, float y, float r) { X = x; Y = y; R = r; }
     }
 
     /// <summary>
@@ -54,26 +65,35 @@ namespace TransitEmpire.Procedural
         /// <param name="level">City level: the distant skyline grows with it.</param>
         /// <param name="style">Country style (0 = home): shapes of the distant city.</param>
         /// <param name="architecture">Station hall type, or -1 to choose from theme, level and seed.</param>
+        /// <param name="station">The station building (architecture, national manner and grade); when given it replaces <paramref name="architecture"/>.</param>
         public static DioramaLayers Render(string theme, SiteFeature features, int platforms, int seed, int width = 2048, int height = 768,
-            int level = 2, int style = 0, int architecture = -1)
+            int level = 2, int style = 0, int architecture = -1, StationType station = null)
         {
             var rng = new Rng(seed);
             var lamps = new List<Vec2>();
             var windows = new List<Vec2>();
+            var clocks = new List<Dial>();
+            var smoke = new List<Vec2>();
             if (architecture < 0) architecture = ChooseArchitecture(theme, level, style, seed);
             var layers = new DioramaLayers
             {
                 Sky = RenderSky(width, height, rng, out Vec2 moon),
                 Far = RenderFar(width, height, features, new Rng(MathUtil.Hash(seed, 1))),
                 Mid = RenderMid(width, height, features, new Rng(MathUtil.Hash(seed, 2))),
-                City = RenderCity(width, height, theme, features, new Rng(MathUtil.Hash(seed, 3)), windows),
-                Shed = RenderShed(width, height, new Rng(MathUtil.Hash(seed, 4)), lamps, architecture),
+                City = RenderCity(width, height, theme, features, new Rng(MathUtil.Hash(seed, 3)), windows, smoke),
+                Shed = station != null
+                    ? RenderStation(width, height, new Rng(MathUtil.Hash(seed, 4)), lamps, station, clocks)
+                    : RenderShed(width, height, new Rng(MathUtil.Hash(seed, 4)), lamps, architecture),
             };
             PaintSkyline(layers.Far, width, height, level, style, theme, new Rng(MathUtil.Hash(seed, 5)));
             layers.Architecture = architecture;
             layers.Moon = new Vec2(moon.x / width, moon.y / height);
             layers.Windows = new Vec2[windows.Count];
             for (int i = 0; i < windows.Count; i++) layers.Windows[i] = new Vec2(windows[i].x / width, windows[i].y / height);
+            layers.Clocks = new Dial[clocks.Count];
+            for (int i = 0; i < clocks.Count; i++) layers.Clocks[i] = new Dial(clocks[i].X / width, clocks[i].Y / height, clocks[i].R / height);
+            layers.Smoke = new Vec2[smoke.Count];
+            for (int i = 0; i < smoke.Count; i++) layers.Smoke[i] = new Vec2(smoke[i].x / width, smoke[i].y / height);
             layers.Lamps = new Vec2[lamps.Count];
             for (int i = 0; i < lamps.Count; i++) layers.Lamps[i] = new Vec2(lamps[i].x / width, lamps[i].y / height);
             layers.Platform = RenderPlatform(width, height, Math.Max(1, Math.Min(3, platforms)), out layers.TrackHeights, out layers.TrackScales, out layers.PlatformTops);
@@ -232,7 +252,7 @@ namespace TransitEmpire.Procedural
 
         // ------------------------------------------------------------------ city
 
-        private static Image RenderCity(int w, int h, string theme, SiteFeature f, Rng rng, List<Vec2> windows)
+        private static Image RenderCity(int w, int h, string theme, SiteFeature f, Rng rng, List<Vec2> windows, List<Vec2> smoke)
         {
             var img = new Image(w, h);
             var p = new Painter(img);
@@ -248,7 +268,7 @@ namespace TransitEmpire.Procedural
                 Style(theme, rng, h, out bw, out bh);
                 if (Math.Abs(x + bw * 0.5f - landmarkX) < w * 0.07f) { x += bw * 0.6f; continue; }
                 Rgba c = Rgba.Lerp(CityColor, Haze, rng.Range(0f, 0.12f));
-                Building(p, lp, theme, x, ground, bw, bh, c, rng, windows);
+                Building(p, lp, theme, x, ground, bw, bh, c, rng, windows, smoke);
                 x += bw + rng.Range(-bw * 0.1f, bw * 0.35f);
             }
             Landmark(p, lp, theme, landmarkX, ground, h, rng);
@@ -275,9 +295,10 @@ namespace TransitEmpire.Procedural
             }
         }
 
-        private static void Building(Painter p, Painter lights, string theme, float x, float ground, float bw, float bh, Rgba c, Rng rng, List<Vec2> windows)
+        private static void Building(Painter p, Painter lights, string theme, float x, float ground, float bw, float bh, Rgba c, Rng rng, List<Vec2> windows, List<Vec2> smoke)
         {
             float top = ground + bh;
+            bool smoking = smoke != null && smoke.Count < 9 && x > 0f && x + bw < p.Target.Width;
             switch (theme)
             {
                 case "industrial":
@@ -294,6 +315,7 @@ namespace TransitEmpire.Procedural
                         float ch = bh * rng.Range(1.2f, 2.2f);
                         p.Rect(cx - 6f, top, cx + 6f, top + ch, c);
                         lights.Glow(cx, top + ch, 10f, Palette.Ember, 0.35f);
+                        if (smoking) smoke.Add(new Vec2(cx, top + ch));
                     }
                     break;
                 case "coastal":
@@ -301,6 +323,15 @@ namespace TransitEmpire.Procedural
                 case "frontier":
                     p.Rect(x, ground, x + bw, top, c);
                     p.Triangle(x - 4f, top, x + bw + 4f, top, x + bw * 0.5f, top + bh * 0.55f, c);
+                    if (rng.Chance(0.4f))
+                    {
+                        // A chimney stack through the slope of the roof.
+                        float cx = x + bw * rng.Range(0.62f, 0.8f);
+                        float roofY = top + bh * 0.55f * (1f - Math.Abs(cx - (x + bw * 0.5f)) / (bw * 0.5f + 4f));
+                        p.Rect(cx - 4f, roofY - 6f, cx + 4f, roofY + bh * 0.18f, c);
+                        p.Rect(cx - 5f, roofY + bh * 0.18f, cx + 5f, roofY + bh * 0.18f + 3f, c);
+                        if (smoking) smoke.Add(new Vec2(cx, roofY + bh * 0.18f + 3f));
+                    }
                     break;
                 case "cultural":
                     p.Rect(x, ground, x + bw, top, c);
@@ -519,6 +550,16 @@ namespace TransitEmpire.Procedural
                 case ArchGlass: ShedGlass(p, lp, w, h, rng, lamps); break;
                 default: ShedIron(p, lp, w, h, rng, lamps); break;
             }
+            Blur.Gaussian(lights, 4f);
+            img.Draw(lights, 0, 0, BlendMode.Add, 1f);
+            return img;
+        }
+
+        private static Image RenderStation(int w, int h, Rng rng, List<Vec2> lamps, StationType station, List<Dial> clocks)
+        {
+            var img = new Image(w, h);
+            var lights = new Image(w, h);
+            StationArchitecture.Draw(new Painter(img), new Painter(lights), w, h, station, rng, lamps, clocks);
             Blur.Gaussian(lights, 4f);
             img.Draw(lights, 0, 0, BlendMode.Add, 1f);
             return img;
@@ -895,28 +936,6 @@ namespace TransitEmpire.Procedural
                 p.Circle(length - 70, body0 - 2, 10, wheel);
                 p.Circle(length - 36, body0 - 2, 10, wheel);
             }
-            return img;
-        }
-
-        /// <summary>Small standing traveller silhouette; variant picks hat/suitcase; VIPs glow gold.</summary>
-        public static Image Traveller(int variant, bool vip, int height = 64)
-        {
-            int width = height / 2;
-            var img = new Image(width, height);
-            var p = new Painter(img);
-            float cx = width * 0.5f;
-            Rgba body = Rgba.Hex("#18232D");
-            if (vip) p.Glow(cx, height * 0.55f, height * 0.5f, Palette.Lantern, 0.6f);
-            p.Line(cx - 3, 3, cx - 2, height * 0.38f, 4f, body);
-            p.Line(cx + 3, 3, cx + 2, height * 0.38f, 4f, body);
-            p.Polygon(new[] { new Vec2(cx - 8, height * 0.36f), new Vec2(cx + 8, height * 0.36f), new Vec2(cx + 6, height * 0.72f), new Vec2(cx - 6, height * 0.72f) }, body);
-            p.Circle(cx, height * 0.8f, height * 0.085f, body);
-            if (variant % 3 == 1) { p.Rect(cx - 8, height * 0.86f, cx + 8, height * 0.88f, body); p.Rect(cx - 5, height * 0.88f, cx + 5, height * 0.96f, body); }
-            if (variant % 3 == 2) p.RoundedRect(cx + 7, 4, cx + 15, height * 0.22f, 2, body);
-            // Moonlit rim on the left edge.
-            Rgba rim = (vip ? Palette.Lantern : Palette.PaleInk).WithAlpha(0.85f);
-            p.Line(cx - 7, height * 0.4f, cx - 5, height * 0.7f, 1.6f, rim);
-            p.Circle(cx - height * 0.03f, height * 0.82f, height * 0.04f, rim.WithAlpha(0.5f));
             return img;
         }
     }
