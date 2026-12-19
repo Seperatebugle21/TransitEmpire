@@ -248,8 +248,12 @@ namespace TransitEmpire.Game
 
         // ------------------------------------------------------------------ behaviour
 
+        /// <summary>Whether the HUD is meant to be on screen (false while loading, in cinematics...).</summary>
+        public bool IsVisible { get; private set; }
+
         public void SetVisible(bool visible, bool instant = false)
         {
+            IsVisible = visible;
             CanvasGroup g = _root.Group();
             g.blocksRaycasts = visible;
             if (instant) g.alpha = visible ? 1f : 0f;

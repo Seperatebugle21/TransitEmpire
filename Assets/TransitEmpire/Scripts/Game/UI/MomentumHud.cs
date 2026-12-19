@@ -57,6 +57,7 @@ namespace TransitEmpire.Game
             BuildAuto();
             BuildOpportunity();
             BuildBoost();
+            // Players who already had the survey office when it arrived hear about it in the introduction.
             _autoAnnounced = Game.Sim.AutoScoutUnlocked;
         }
 
@@ -169,14 +170,15 @@ namespace TransitEmpire.Game
         {
             GameSimulation sim = Game.Sim;
             if (!sim.TryCollectOpportunity(out OpportunityReward r)) return;
-            Vector2 local = new Vector2(-_opp.sizeDelta.x * 0.5f, 20f);
+            // The card fades away, so the "+€" rises from the same spot on the HUD itself.
+            Vector2 local = (Vector2)_root.InverseTransformPoint(_opp.TransformPoint(new Vector3(-_opp.rect.width * 0.5f, 0f, 0f))) - _root.rect.center;
             HideOpportunity(true);
             Haptics.Pulse();
             switch (r.Kind)
             {
                 case OpportunityKind.Luggage:
                 case OpportunityKind.Investor:
-                    Game.Ui.Floating.SpawnCanvas(_opp, local, "+" + NumberFormat.MoneyShort(r.Money), UiTheme.Accent, true);
+                    Game.Ui.Floating.SpawnCanvas(_root, local, "+" + NumberFormat.MoneyShort(r.Money), UiTheme.Accent, true);
                     Game.Ui.Toasts.Show(OpportunitySystem.Icon(r.Kind), OpportunitySystem.Title(r.Kind),
                         (r.Kind == OpportunityKind.Investor ? "A financier backs the railway: " : "Claimed at the lost-property office: ") + "+" + NumberFormat.Money(r.Money),
                         UiTheme.Accent, 3.5f);
@@ -187,7 +189,12 @@ namespace TransitEmpire.Game
                     Game.Ui.Toasts.Show("people", "Tourist wave!", $"Every fare ×{sim.Data.Balance.momentum.frenzyFare:0.#} for {r.FrenzySeconds:0} seconds. Call a rush hour on top of it.", UiTheme.Accent, 4f);
                     break;
                 case OpportunityKind.FreeCity:
-                    Game.Views.ShowDiscovery(r.Discovery);
+                    if (!Game.Views.ShowDiscovery(r.Discovery))
+                    {
+                        // Something else is on screen: the city still joins, quietly.
+                        if (Game.Views.Mode == ViewMode.Map) Game.Map.QuickDiscovery(r.Discovery);
+                        Game.Ui.Toasts.Show("explore", "Scout's tip", sim.Network.Stations[r.Discovery.StationId].Name + " joins the network, free of charge.", UiTheme.Accent, 4f);
+                    }
                     break;
                 case OpportunityKind.Inventor:
                     Game.Ui.Toasts.Show("spark", "Inventor's notes", $"+{NumberFormat.Count((long)r.Research)} research points.", UiTheme.Moonlight, 3.5f);
@@ -219,9 +226,10 @@ namespace TransitEmpire.Game
             if (_dailyCheck <= 0f)
             {
                 _dailyCheck = 2f;
-                if (!tutorial && sim.TutorialDone && views != null && views.CanAct && !Game.Ui.HasModal && !Game.Ui.HasPopup && !CutscenePlayer.IsPlaying
-                    && sim.Network.Stations.Count >= 2 && sim.Daily.CanClaim(DateTime.Now))
-                    DailyPopup.Show();
+                bool quiet = !tutorial && sim.TutorialDone && views != null && views.CanAct && !Game.Ui.HasModal && !Game.Ui.HasPopup
+                             && !CutscenePlayer.IsPlaying && Game.Ui.Hud != null && Game.Ui.Hud.IsVisible && sim.Network.Stations.Count >= 2;
+                if (quiet && Game.Settings != null && !Game.Settings.seenMomentumIntro && sim.Network.Stations.Count >= 3) MomentumIntro.Show();
+                else if (quiet && sim.Daily.CanClaim(DateTime.Now)) DailyPopup.Show();
             }
         }
 
@@ -419,6 +427,40 @@ namespace TransitEmpire.Game
         private void OnDestroy()
         {
             if (_marker != null) Destroy(_marker.gameObject);
+        }
+    }
+
+    /// <summary>Introduces rush hour, opportunities, stars, finds, the survey office and the daily timetable (once).</summary>
+    public sealed class MomentumIntro : ModalCard
+    {
+        public static void Show()
+        {
+            if (Game.Settings == null || Game.Settings.seenMomentumIntro) return;
+            Game.Settings.seenMomentumIntro = true;
+            SaveSystem.SaveSettings(Game.Settings);
+            GameSimulation sim = Game.Sim;
+            MomentumIntro d = Create<MomentumIntro>("Momentum Intro", new Vector2(1180f, 820f), false);
+            d.AddText("NEW ON THE LINE", 22f, FontWeight.SemiBold, UiTheme.Accent, -40f, 30f).characterSpacing = 10f;
+            d.AddText("Less waiting, more to do", 46f, FontWeight.Bold, UiTheme.Text, -76f, 60f);
+            var rows = new (string icon, string title, string text)[]
+            {
+                ("bolt", "Rush hour", "Tap the lightning button: every fare doubles and trains speed up for 40 seconds."),
+                ("coin", "Opportunities", "Something worth tapping turns up at a station every minute or so. Be quick: they leave again."),
+                ("star", "Stars", "Every few upgrades at a station earn it a star. Each star: fares ×1.5 there."),
+                ("explore", "Finds", "Some towns hold something special: a market, a silver mine, even a gold rush."),
+                ("auto", "Survey office", sim.AutoScoutUnlocked ? "Switch on Auto beside Explore and cities are found on their own." : "From twelve stations: an Auto switch that discovers cities on its own."),
+                ("gift", "Daily timetable", "A reward each day you come back, growing through the week."),
+            };
+            for (int i = 0; i < rows.Length; i++)
+            {
+                float y = -160f - i * 92f;
+                Image ic = UiFactory.Icon("Icon", d.Body, rows[i].icon, 44f, UiTheme.Accent);
+                ic.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(96f, y - 36f), new Vector2(44f, 44f));
+                TextMeshProUGUI t = UiFactory.Text("Row", d.Body, $"<b>{rows[i].title}</b>\n<color=#A7B4BE><size=86%>{rows[i].text}</size></color>", 25f, FontWeight.Medium, UiTheme.Text);
+                t.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(150f, y), new Vector2(960f, 80f));
+                t.textWrappingMode = TextWrappingModes.Normal;
+            }
+            d.AddButton("Let's go", "play", ButtonStyle.Primary, d.Close, 0f, 380f);
         }
     }
 

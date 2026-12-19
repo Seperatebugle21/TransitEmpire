@@ -227,10 +227,11 @@ namespace TransitEmpire.Game
         }
 
         /// <summary>Plays the full reveal of a city found some other way (a scout's tip).</summary>
-        public void ShowDiscovery(DiscoveryResult result)
+        public bool ShowDiscovery(DiscoveryResult result)
         {
-            if (Transitioning) return;
+            if (Transitioning || Game.Ui.HasModal) return false;
             PlayDiscovery(result);
+            return true;
         }
 
         private void OnAutoScouted(DiscoveryResult result)

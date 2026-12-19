@@ -189,6 +189,8 @@ namespace TransitEmpire.Simulation
         public bool haptics;
         /// <summary>Keep the screen from dimming while the game is open.</summary>
         public bool keepAwake;
+        /// <summary>The "pace and play" introduction has been shown (once per install).</summary>
+        public bool seenMomentumIntro;
         /// <summary>Permanent bonus from founding new railways; survives starting a new world.</summary>
         public int legacyPoints;
         public int railwaysFounded;
