@@ -46,7 +46,7 @@ namespace TransitEmpire.Game
         private readonly List<int> _townLevels = new List<int>();
 
         /// <summary>The deepest zoom: a few km across, enough to see streets and individual rails.</summary>
-        public const float DeepestZoom = 2.4f;
+        public const float DeepestZoom = 1.3f;
 
         private int _syncedVersion = -1;
         private bool _viewDirty = true;
