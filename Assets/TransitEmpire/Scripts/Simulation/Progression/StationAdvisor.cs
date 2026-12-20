@@ -319,6 +319,18 @@ namespace TransitEmpire.Simulation
         /// upgrades when <paramref name="includeGlobal"/>. Stops when nothing that adds income fits
         /// the remaining budget. Returns how many were bought.
         /// </summary>
+        private static void RemoveDefinition(List<UpgradeOption> list, UpgradeDefinition def)
+        {
+            for (int i = list.Count - 1; i >= 0; i--) if (list[i].Definition == def) list.RemoveAt(i);
+        }
+
+        /// <summary>Whether an option adds income, fits what is left and pays back sooner than the current pick.</summary>
+        private static bool Better(GameSimulation sim, UpgradeOption o, UpgradeOption best, double left)
+        {
+            if (o.GainPerMinute <= 0 || o.Cost > left + 1e-6 || !sim.CanAfford(o.Cost)) return false;
+            return !best.Valid || o.PaybackSeconds < best.PaybackSeconds;
+        }
+
         public static int UpgradeMany(GameSimulation sim, IList<int> stationIds, bool includeGlobal, double budget, out double spent, int maxPurchases = 400)
         {
             spent = 0;
@@ -333,13 +345,11 @@ namespace TransitEmpire.Simulation
             {
                 double left = budget - spent;
                 var best = default(UpgradeOption);
-                void Consider(UpgradeOption o)
-                {
-                    if (o.GainPerMinute <= 0 || o.Cost > left + 1e-6 || !sim.CanAfford(o.Cost)) return;
-                    if (!best.Valid || o.PaybackSeconds < best.PaybackSeconds) best = o;
-                }
-                foreach (List<UpgradeOption> list in perStation.Values) foreach (UpgradeOption o in list) Consider(o);
-                foreach (UpgradeOption o in global) Consider(o);
+                foreach (List<UpgradeOption> list in perStation.Values)
+                    for (int i = 0; i < list.Count; i++)
+                        if (Better(sim, list[i], best, left)) best = list[i];
+                for (int i = 0; i < global.Count; i++)
+                    if (Better(sim, global[i], best, left)) best = global[i];
                 if (!best.Valid) break;
                 bool ok = sim.TryPurchaseUpgrade(best.Definition.id, best.StationId);
                 if (ok)
@@ -350,7 +360,7 @@ namespace TransitEmpire.Simulation
                 if (best.Global)
                 {
                     // Fleet and network upgrades change every station's numbers.
-                    if (!ok) global.RemoveAll(o => o.Definition == best.Definition);
+                    if (!ok) RemoveDefinition(global, best.Definition);
                     else
                     {
                         global = GlobalOptions(sim);
@@ -358,7 +368,7 @@ namespace TransitEmpire.Simulation
                     }
                 }
                 else if (ok) perStation[best.StationId] = Options(sim, sim.Network.Stations[best.StationId]);
-                else perStation[best.StationId].RemoveAll(o => o.Definition == best.Definition);
+                else RemoveDefinition(perStation[best.StationId], best.Definition);
             }
             return bought;
         }
