@@ -72,6 +72,10 @@ Why these systems: the old loop was "wait for money, explore, repeat", with each
 
 The game layer is `Game/UI/MomentumHud.cs`: the rush and Auto buttons beside Explore, the opportunity card with its map beacon, the boost banner and the daily popup.
 
+## Company overview
+
+`Simulation/Progression/StationAdvisor.cs` reads the network for the overview screen (`Game/UI/OverviewScreen.cs`). For each upgrade that could be bought, it raises the level by one for a moment and measures how every affected stat changes, with stars and finds included (so a purchase that earns a star shows its ×1.5). It weighs those changes by how strongly each stat drives income where it applies: fares fully, demand less at a crowded station, room only where travellers are being turned away, fleet stats against the whole railway's income. Shop and hotel takings are computed exactly. The result is an estimated gain per minute and a payback time. Per-station advice takes the quickest payback, with room first at crowded stations. Best buys rank everything in reach, and `UpgradeMany` buys best payback first within a budget, re-estimating after each purchase. One pass builds both reports and best buys, in a few milliseconds for 120 stations (tested).
+
 ## App icon
 
 `Procedural/Sprites/AppIconArt.cs` draws the icon at any size: a night engine coming down the line under a pale moon. `previews icon` writes it to `Tools/Verify/out/app_icon.png`, and it is committed as `Assets/TransitEmpire/Art/AppIcon.png`. `ProjectSetup.ConfigureIcon` imports it opaque and uncompressed and fills every iOS and desktop icon slot, so CI builds carry it.

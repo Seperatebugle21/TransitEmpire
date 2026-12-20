@@ -19,7 +19,7 @@ namespace TransitEmpire.Procedural
             "vip", "explore", "lock", "chart", "wrench", "sun", "fog", "wheat", "briefcase", "spark",
             "festival", "megaphone", "hall", "gate", "lounge", "speed", "carriage", "schedule", "seat",
             "signal", "flag", "crown", "info", "music", "sound", "check", "globe", "warning", "station",
-            "book", "binoculars", "textsize", "vibrate", "play", "camera", "eye", "star", "bolt", "gift", "auto",
+            "book", "binoculars", "textsize", "vibrate", "play", "camera", "eye", "star", "bolt", "gift", "auto", "list",
         };
 
         private struct Ctx
@@ -97,6 +97,14 @@ namespace TransitEmpire.Procedural
                 case "bolt": Poly(c, 0.18f, 0.82f, -0.5f, -0.08f, -0.04f, -0.08f, -0.2f, -0.82f, 0.5f, 0.12f, 0.04f, 0.12f); break;
                 case "gift": Gift(c); break;
                 case "auto": Auto(c); break;
+                case "list":
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float y = 0.5f - i * 0.5f;
+                        Circle(c, -0.56f, y, 0.11f);
+                        Rect(c, -0.32f, y - 0.08f, 0.68f, y + 0.08f, 0.08f);
+                    }
+                    break;
                 default: c.P.Ring(cx, cy, c.S(0.7f), c.S(0.14f), color); break;
             }
             painter.Mode = saved;

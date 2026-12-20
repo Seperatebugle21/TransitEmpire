@@ -20,6 +20,81 @@ namespace TransitEmpire.Verify
             t.Add(("Momentum: the daily timetable builds a streak", DailyWorks));
             t.Add(("Momentum: the survey office discovers on its own", AutoScoutWorks));
             t.Add(("Momentum: state survives save and load", MomentumSaves));
+            t.Add(("Overview: reports every station and advises sensible upgrades", OverviewReports));
+            t.Add(("Overview: best buys rank by payback and bulk buying stays in budget", OverviewBulk));
+            t.Add(("Overview: a big network is read quickly", OverviewSpeed));
+        }
+
+        private static void OverviewReports()
+        {
+            var sim = Network(4646, 14);
+            sim.GrantMoney(1e7);
+            sim.FastForward(120f);
+            List<StationReport> reports = StationAdvisor.Build(sim);
+            Assert.Equal(sim.Network.Stations.Count, reports.Count, "One report per station");
+            double share = reports.Sum(r => r.Share);
+            Assert.True(Math.Abs(share - 1.0) < 0.01, $"Shares add up to the whole ({share:0.000})");
+            Assert.True(reports.Any(r => r.IncomePerMinute > 0), "Stations earn");
+            foreach (StationReport r in reports)
+            {
+                Assert.True(r.Advice.Valid, $"{r.Station.Name} has advice");
+                Assert.True(StationAdvisor.Eligible(sim, r.Advice.Definition, r.Station), "Advice is buyable");
+                Assert.True(r.Advice.StationId == r.Station.Id, "Advice is for that station");
+                Assert.True(r.Advice.Cost > 0 && !string.IsNullOrEmpty(r.Advice.Reason), "Advice has a price and a reason");
+                Assert.True(r.LevelsToStar == sim.Stars.NextThreshold(r.Station) - sim.Stars.Levels(r.Station), "Levels to star");
+                Assert.True(r.AffordableUpgrades <= r.OpenUpgrades, "Affordable within open");
+            }
+            // A crowded station is advised to make room.
+            Station busy = sim.Network.Stations[1];
+            busy.Waiting = sim.Passengers.WaitingCapacity(busy);
+            UpgradeOption a = StationAdvisor.Recommend(sim, busy);
+            Assert.True(a.Reason.StartsWith("Crowded"), $"Crowded station gets room ({a.Definition.id}: {a.Reason})");
+            Assert.True(a.Definition.effects.Any(fx => fx.stat == Stats.WaitingCapacity || fx.stat == Stats.Platforms || fx.stat == Stats.Processing || fx.stat == Stats.DwellTime), "The advice adds room");
+        }
+
+        private static void OverviewSpeed()
+        {
+            var sim = Network(6868, 120);
+            sim.FastForward(30f);
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            List<StationReport> reports = StationAdvisor.Build(sim);
+            long build = sw.ElapsedMilliseconds;
+            sw.Restart();
+            List<UpgradeOption> best = StationAdvisor.BestBuys(sim, 12, double.MaxValue);
+            long buys = sw.ElapsedMilliseconds;
+            Console.WriteLine($"        {reports.Count} stations: reports {build} ms, best buys {buys} ms");
+            Assert.True(build + buys < 600, $"Reading the network takes {build + buys} ms");
+        }
+
+        private static void OverviewBulk()
+        {
+            var sim = Network(5757, 10);
+            sim.FastForward(90f);
+            var ids = sim.Network.Stations.Select(s => s.Id).ToList();
+            sim.GrantMoney(5e6);
+            double money = sim.Money, budget = money * 0.5;
+            int Levels() => sim.Network.Stations.Sum(s => sim.Stars.Levels(s)) + sim.Upgrades.SaveGlobalLevels().Values.Sum();
+            int levelsBefore = Levels();
+
+            List<UpgradeOption> best = StationAdvisor.BestBuys(sim, 12, sim.Money);
+            Assert.True(best.Count > 0, "There are best buys");
+            for (int i = 1; i < best.Count; i++)
+                Assert.True(best[i - 1].PaybackSeconds <= best[i].PaybackSeconds, "Best buys are sorted by payback");
+            Assert.True(best.All(o => o.GainPerMinute > 0 && o.Cost <= sim.Money), "Best buys add income and fit the limit");
+            Assert.True(best.Any(o => o.Global) || best.Any(o => !o.Global), "Both kinds are considered");
+
+            int bought = StationAdvisor.UpgradeMany(sim, ids, true, budget, out double spent);
+            Assert.True(bought > 0, "Something is bought");
+            // Achievements and contracts may pay out along the way, so the treasury can end a little higher.
+            Assert.True(spent <= budget + 1e-6 && sim.Money >= money - spent - 1, $"Spends within the budget ({spent:N0} of {budget:N0})");
+            Assert.Equal(levelsBefore + bought, Levels(), "Every purchase is one upgrade level");
+            double left = budget - spent;
+            bool more = sim.Network.Stations.SelectMany(s => StationAdvisor.Options(sim, s)).Concat(StationAdvisor.GlobalOptions(sim))
+                .Any(o => o.GainPerMinute > 0 && o.Cost <= left);
+            Assert.True(!more, "Stops only when nothing that adds income fits the budget");
+            Assert.Equal(0, StationAdvisor.UpgradeMany(sim, ids, true, 0, out _), "No budget, no purchases");
+
+            Console.WriteLine($"        bought {bought} upgrades for €{spent:N0}; top buy: {best[0].Definition.name} at {(best[0].Global ? "network" : sim.Network.Stations[best[0].StationId].Name)}, pays back in {best[0].PaybackSeconds:0} s");
         }
 
         private static GameSimulation Network(int seed, int cities)

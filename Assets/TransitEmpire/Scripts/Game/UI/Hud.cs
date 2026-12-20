@@ -49,6 +49,8 @@ namespace TransitEmpire.Game
 
         public MomentumHud Momentum { get; private set; }
         public StationPanel StationPanel { get; private set; }
+        public OverviewScreen Overview { get; private set; }
+        public RectTransform OverviewRect { get; private set; }
         public NetworkPanel NetworkPanel { get; private set; }
         public SettingsPanel SettingsPanel { get; private set; }
         public ResearchPanel ResearchPanel { get; private set; }
@@ -77,6 +79,7 @@ namespace TransitEmpire.Game
             BuildCard();
             Momentum = gameObject.AddComponent<MomentumHud>();
             Momentum.Build(_root);
+            Overview = OverviewScreen.Create(transform);
             StationPanel = StationPanel.Create(transform);
             NetworkPanel = NetworkPanel.Create(transform);
             SettingsPanel = SettingsPanel.Create(transform);
@@ -111,6 +114,11 @@ namespace TransitEmpire.Game
             ledger.Clicked += () => StatsPanel.Open();
             Image chart = UiFactory.Icon("Ledger", rt, "chart", 26f, UiTheme.TextMuted);
             chart.rectTransform.Place(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-16f, -16f), new Vector2(26f, 26f));
+
+            // The company overview: every station, what it earns and what to buy next.
+            UiButton overview = UiFactory.Button("Overview", _root, null, "list", ButtonStyle.Icon, () => Overview.Open());
+            OverviewRect = (RectTransform)overview.transform;
+            OverviewRect.Place(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(474f, -24f), new Vector2(96f, 96f));
         }
 
         private void BuildClock()
